@@ -6,7 +6,7 @@ Abra http://localhost/elecciones2026urdaneta/ con WampServer iniciado. La aplica
 
 1. Desde **Configuración → Usuarios**, un administrador crea la cuenta y elige su rol. Firebase envía un enlace de restablecimiento para que la persona defina su contraseña.
 2. El rol de cada cuenta se guarda en `usuarios/<UID>`. Un administrador puede cambiar el rol de otras cuentas y reenviar el enlace desde la lista.
-3. El equipo puede entrar con Google o con correo y contraseña. Firestore exige un rol asignado por un administrador.
+3. El equipo entra con correo y contraseña. Si alguien necesita establecer una contraseña, un administrador puede reenviar el enlace desde **Usuarios**.
 4. Si la base está vacía, seleccione **Cargar datos de Urdaneta**. Los datos iniciales incluyen contactos de delegados.
 
 ## Reglas y pruebas

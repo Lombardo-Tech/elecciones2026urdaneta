@@ -114,8 +114,15 @@ input[type=number]{font-variant-numeric:tabular-nums}
 #loginForm h2{margin:0 0 4px}
 #loginForm input,#loginForm button{min-height:44px}
 .login-actions{display:grid;gap:8px;margin-top:6px}
-#userForm summary{cursor:pointer;width:fit-content;font-weight:600}
-#inviteUser,#userList{margin-top:12px}
+.user-tabs{display:flex;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--line);margin:10px 0 14px;padding-bottom:8px}
+.user-tabs [aria-selected="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.user-table-controls,.user-pager{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:10px;margin:10px 0}
+.user-table-controls input{width:min(260px,100%)}
+.user-table tbody tr:nth-child(even){background:var(--surface-2)}
+.user-table th,.user-table td{text-align:left;padding:10px 12px}
+.user-table td:first-child{overflow-wrap:anywhere;min-width:150px}
+.user-table td:last-child{white-space:nowrap}
+.user-pager{align-items:center;margin-bottom:0}
 textarea{width:100%;min-height:90px;resize:vertical}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .entry{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:16px;align-items:start}
@@ -609,7 +616,7 @@ function renderView(soft){
   const m=$("#main");
   const nJ=Object.keys(S.juntas).map(juntaInfo).filter(ji=>applies(S.entry.dig,ji)).length;
   if(soft && m.dataset.mode===S.mode && m.dataset.write===String(canWrite()) && v==="ingresar" && m.dataset.v==="ingresar" && $("#fJunta") && $("#fJunta").options.length-1===nJ){ const pb=$("#pendHost"); if(pb){ pb.innerHTML=pendBanner(); bindPend(); } refreshEntryMeta(); return; }
-  if(soft && m.dataset.mode===S.mode && m.dataset.admin===String(canAdmin()) && v==="config" && (S.cfgDirty || $("#userForm")?.open)){ return; }
+  if(soft && m.dataset.mode===S.mode && m.dataset.admin===String(canAdmin()) && v==="config" && (S.cfgDirty || $("#usersPanel")?.contains(document.activeElement))){ return; }
   let top="";
 
   m.dataset.mode=S.mode;
@@ -628,8 +635,6 @@ function renderView(soft){
         </label>
         <div class="login-actions">
           <button class="primary" type="submit">Entrar</button>
-          <button type="button" id="resetPassword">Recuperar contraseña</button>
-          <button type="button" id="googleSignIn">Continuar con Google</button>
         </div>
       </form>`:
       '<div class="banner warn">'+({nodb:"Esta cuenta aún no tiene acceso. Solicite una invitación a un administrador.",loading:"Conectando…",error:"Firebase no se pudo iniciar. Revise la configuración y recargue."}[S.mode])+'</div>';
@@ -641,36 +646,6 @@ function renderView(soft){
       try{ await auth.signInWithEmailAndPassword(form.elements.email.value.trim(),form.elements.password.value); }
       catch(e){ toast("No se pudo iniciar sesión. Revise sus credenciales y la conexión."); }
       finally{ button.disabled=false; }
-    };
-    const google=$("#googleSignIn");
-    if(google) google.onclick=async ()=>{
-      google.disabled=true;
-      try{
-        const provider=new firebase.auth.GoogleAuthProvider();
-        provider.setCustomParameters({prompt:"select_account"});
-        await auth.signInWithPopup(provider);
-      }catch(e){
-        const messages={
-          "auth/popup-blocked":"Permita las ventanas emergentes e intente de nuevo.",
-          "auth/popup-closed-by-user":"Se cerró la ventana de acceso con Google.",
-          "auth/unauthorized-domain":"Este dominio no está autorizado para el acceso con Google.",
-          "auth/operation-not-allowed":"El acceso con Google no está habilitado en Firebase.",
-          "auth/account-exists-with-different-credential":"Este correo ya usa otro método de acceso. Entre con ese método."
-        };
-        toast(messages[e.code]||"No se pudo iniciar sesión con Google. Intente de nuevo.");
-      }finally{ google.disabled=false; }
-    };
-    const reset=$("#resetPassword");
-    if(reset) reset.onclick=async ()=>{
-      const email=form.elements.email;
-      if(!email.reportValidity()) return;
-      reset.disabled=true;
-      try{
-        await auth.sendPasswordResetEmail(email.value.trim());
-        toast("Si su correo está registrado, recibirá un enlace para cambiar la contraseña.");
-      }catch(e){
-        toast("No se pudo solicitar el enlace. Revise el correo y la conexión.");
-      }finally{ reset.disabled=false; }
     };
     return;
   }
@@ -1131,17 +1106,33 @@ function roleOptions(current){
     Object.entries(USER_ROLES).map(([role,label])=>`<option value="${role}"${role===current?" selected":""}>${label}</option>`).join("");
 }
 function viewUsers(){
-  return `<section class="card">
+  return `<section class="card" id="usersPanel">
     <h2>Usuarios</h2>
-    <details id="userForm">
-      <summary>Crear usuario</summary>
+    <div class="user-tabs" role="tablist" aria-label="Usuarios">
+      <button type="button" role="tab" id="users-list-tab" aria-controls="users-list-panel" aria-selected="true">Lista de usuarios</button>
+      <button type="button" role="tab" id="users-create-tab" aria-controls="users-create-panel" aria-selected="false" tabindex="-1">Crear usuario</button>
+    </div>
+    <div id="users-list-panel" role="tabpanel" aria-labelledby="users-list-tab">
+      <div class="user-table-controls">
+        <label class="f">Buscar usuarios<input id="userSearch" type="search" placeholder="Correo o rol"></label>
+        <label class="f">Filas por página<select id="userPageSize"><option>10</option><option>25</option><option>50</option></select></label>
+      </div>
+      <div id="userList"><p role="status">Cargando usuarios…</p></div>
+      <div class="user-pager">
+        <span id="userCount" class="hint" role="status"></span>
+        <div class="rowflex">
+          <button type="button" id="userPrev" class="small" disabled>Anterior</button>
+          <button type="button" id="userNext" class="small" disabled>Siguiente</button>
+        </div>
+      </div>
+    </div>
+    <div id="users-create-panel" role="tabpanel" aria-labelledby="users-create-tab" hidden>
       <form id="inviteUser" class="form-grid">
         <label class="f">Correo<input name="email" type="email" maxlength="254" required></label>
         <label class="f">Rol<select name="role" required>${roleOptions("")}</select></label>
         <button type="submit" class="primary">Crear y enviar invitación</button>
       </form>
-    </details>
-    <div id="userList"><p role="status">Cargando usuarios…</p></div>
+    </div>
   </section>`;
 }
 async function createInvitedUser(email,role){
@@ -1172,17 +1163,48 @@ function bindUsers(){
   const form=$("#inviteUser"), host=$("#userList");
   if(!form || !host) return;
   const users=db.collection("usuarios");
-  async function load(){
-    try{
-      const snap=await users.get();
-      if(!host.isConnected) return;
-      const records=snap.docs.map(doc=>({...doc.data(),id:doc.id})).sort((a,b)=>(a.email||a.id).localeCompare(b.email||b.id));
-      host.innerHTML=tableHtml(["Correo","Rol","Acciones"],records.map(record=>[
-        esc(record.email||record.id),
-        record.id===S.uid?esc(USER_ROLES[record.rol]||"Sin acceso"):
-          `<select aria-label="Rol de ${esc(record.email||record.id)}" data-user-role="${esc(record.id)}">${roleOptions(record.rol)}</select>`,
-        record.email?`<button type="button" class="small" data-user-resend="${esc(record.email)}">Reenviar enlace</button>`:""
-      ]));
+  const search=$("#userSearch"), pageSize=$("#userPageSize"), counter=$("#userCount");
+  const previous=$("#userPrev"), next=$("#userNext");
+  const tabs=[$("#users-list-tab"),$("#users-create-tab")];
+  let records=null, page=0;
+  function selectTab(tab){
+    tabs.forEach(button=>{
+      const selected=button===tab;
+      button.setAttribute("aria-selected",String(selected));
+      button.tabIndex=selected?0:-1;
+      document.getElementById(button.getAttribute("aria-controls")).hidden=!selected;
+    });
+  }
+  tabs.forEach((tab,index)=>{
+    tab.onclick=()=>selectTab(tab);
+    tab.onkeydown=e=>{
+      if(!["ArrowLeft","ArrowRight","Home","End"].includes(e.key)) return;
+      e.preventDefault();
+      const target=tabs[e.key==="Home"?0:e.key==="End"?1:1-index];
+      selectTab(target); target.focus();
+    };
+  });
+  function draw(){
+    if(!records) return;
+    const query=search.value.trim().toLowerCase();
+    const filtered=records.filter(record=>`${record.email||record.id} ${USER_ROLES[record.rol]||"Sin acceso"}`.toLowerCase().includes(query));
+    const size=Number(pageSize.value);
+    const pages=Math.ceil(filtered.length/size);
+    page=Math.min(page,Math.max(0,pages-1));
+    const first=page*size;
+    const rows=filtered.slice(first,first+size).map(record=>{
+      const email=esc(record.email||record.id);
+      const role=record.id===S.uid?esc(USER_ROLES[record.rol]||"Sin acceso"):
+        `<select aria-label="Rol de ${email}" data-user-role="${esc(record.id)}">${roleOptions(record.rol)}</select>`;
+      const action=record.email?`<button type="button" class="small" data-user-resend="${email}">Reenviar enlace</button>`:"";
+      return `<tr><td>${email}</td><td>${role}</td><td>${action}</td></tr>`;
+    });
+    host.innerHTML=`<div class="tablewrap"><table class="user-table"><thead><tr>
+      <th scope="col" aria-sort="ascending">Correo</th><th scope="col">Rol</th><th scope="col">Acciones</th>
+      </tr></thead><tbody>${rows.join("")||'<tr><td colspan="3">No se encontraron usuarios.</td></tr>'}</tbody></table></div>`;
+    counter.textContent=filtered.length?`${first+1}–${Math.min(first+size,filtered.length)} de ${filtered.length} usuarios`:"0 usuarios";
+    previous.disabled=page===0;
+    next.disabled=page+1>=pages;
       host.querySelectorAll("[data-user-role]").forEach(select=>select.onchange=async ()=>{
         select.disabled=true;
         try{ await users.doc(select.dataset.userRole).update({rol:select.value}); toast("Rol actualizado."); }
@@ -1195,10 +1217,20 @@ function bindUsers(){
         toast(sent?"Solicitud de correo enviada.":"No se pudo solicitar el correo. Intente más tarde.");
         button.disabled=false;
       });
+  }
+  async function load(){
+    try{
+      const snap=await users.get();
+      if(!host.isConnected) return;
+      records=snap.docs.map(doc=>({...doc.data(),id:doc.id})).sort((a,b)=>(a.email||a.id).localeCompare(b.email||b.id));
+      draw();
     }catch(e){
       if(host.isConnected) host.textContent="No se pudo obtener la lista de usuarios.";
     }
   }
+  search.oninput=pageSize.onchange=()=>{ page=0; draw(); };
+  previous.onclick=()=>{ if(page>0){ page--; draw(); } };
+  next.onclick=()=>{ if(!next.disabled){ page++; draw(); } };
   form.onsubmit=async e=>{
     e.preventDefault();
     if(!canAdmin()) return;
@@ -1245,10 +1277,10 @@ function viewConfig(){
    </div>
    <p class="hint" style="margin-bottom:0">Listas, candidatos y escaños cargados desde Voto Informado del CNE (Urdaneta: 1 concejal urbano, 4 concejales rurales y 5 vocales de la junta parroquial de Ricaurte, según el número de candidatos inscritos por lista). El reglamento del CNE considera inconsistente un acta cuya diferencia entre sufragantes y sufragios supera un punto porcentual.</p>
   </section>
+  ${adm && S.mode==="db"?viewUsers():""}
   <section class="card"><h2>Recintos electorales</h2><p class="hint">La cabecera cantonal es Urbana (vota concejal urbano); las parroquias rurales votan concejal rural y junta parroquial. El prefijo distingue juntas con el mismo número en zonas distintas: la junta 1F de Catarama es CAT-1F y la de Pijullo es PIJ-1F.</p>
    <div style="margin-top:10px">${recs||`<p class="hint">Sin recintos todavía.</p>`}</div>${adm?`<button type="button" class="small" id="rAdd">Agregar recinto</button>`:""}</section>
   ${adm && MATRIZ_DELEG?`<section class="card"><h2>Delegados de la matriz</h2><p class="hint">Copia a cada junta el delegado y el teléfono de la matriz de delegados actualizada al 16 de noviembre. ${matrizDiff().length?`Hay ${matrizDiff().length} juntas con datos distintos.`:"Todas las juntas ya coinciden."}</p><button type="button" class="primary" id="matrizBtn"${matrizDiff().length?"":" disabled"}>Actualizar delegados</button></section>`:""}
-  ${adm && S.mode==="db"?viewUsers():""}
   <div class="grid2">${lists}</div>`;
 }
 function bindConfig(){
