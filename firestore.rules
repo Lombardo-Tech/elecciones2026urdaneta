@@ -1,0 +1,59 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function role() {
+      return get(/databases/$(database)/documents/usuarios/$(request.auth.uid)).data.rol;
+    }
+
+    function member() {
+      return request.auth != null && role() in ['administrador', 'digitador', 'lector'];
+    }
+
+    function admin() {
+      return request.auth != null && role() == 'administrador';
+    }
+
+    function writer() {
+      return request.auth != null && role() in ['administrador', 'digitador'];
+    }
+
+    function nonNegative(value) {
+      return value is int && value >= 0;
+    }
+
+    function validActa(id) {
+      let a = request.resource.data;
+      return a.keys().hasOnly(['dig', 'code', 'suf', 'bl', 'nu', 'votos', 'firmas', 'obs', 'by', 'at'])
+        && a.dig in ['alc', 'cu', 'cr', 'jp']
+        && a.code is string
+        && id == a.dig + '_' + a.code
+        && exists(/databases/$(database)/documents/juntas/$(a.code))
+        && nonNegative(a.suf) && nonNegative(a.bl) && nonNegative(a.nu)
+        && a.votos is map
+        && a.firmas in ['Sí', 'No']
+        && a.obs is string && a.obs.size() <= 300
+        && a.by == request.auth.uid && a.at is string;
+    }
+
+    match /usuarios/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+    }
+
+    match /config/main {
+      allow read: if member();
+      allow create, update: if admin();
+    }
+
+    match /juntas/{id} {
+      allow read: if member();
+      allow write: if admin();
+    }
+
+    match /actas/{id} {
+      allow read: if member();
+      allow create, update: if writer() && validActa(id);
+      allow delete: if admin();
+    }
+  }
+}
