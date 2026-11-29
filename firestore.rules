@@ -37,13 +37,16 @@ service cloud.firestore {
     }
 
     match /usuarios/{uid} {
-      allow get: if request.auth != null && request.auth.uid == uid;
-      allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password']
-        && request.resource.data.rol == 'administrador'
-        && (resource == null
-          ? request.resource.data.keys().hasOnly(['rol'])
-          : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol']));
+      allow get: if request.auth != null && (request.auth.uid == uid || admin());
+      allow list: if admin();
+      allow create: if admin()
+        && request.resource.data.keys().hasOnly(['rol', 'email'])
+        && request.resource.data.email is string
+        && request.resource.data.email.size() <= 254
+        && request.resource.data.rol in ['administrador', 'digitador', 'lector'];
+      allow update: if admin() && request.auth.uid != uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol'])
+        && request.resource.data.rol in ['administrador', 'digitador', 'lector'];
     }
 
     match /config/main {

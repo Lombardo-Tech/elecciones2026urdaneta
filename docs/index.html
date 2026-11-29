@@ -114,6 +114,8 @@ input[type=number]{font-variant-numeric:tabular-nums}
 #loginForm h2{margin:0 0 4px}
 #loginForm input,#loginForm button{min-height:44px}
 .login-actions{display:grid;gap:8px;margin-top:6px}
+#userForm summary{cursor:pointer;width:fit-content;font-weight:600}
+#inviteUser,#userList{margin-top:12px}
 textarea{width:100%;min-height:90px;resize:vertical}
 .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .entry{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:16px;align-items:start}
@@ -474,7 +476,7 @@ async function start(){
   }
   try{
     firebase.initializeApp(window.FIREBASE_CONFIG);
-    db=firebase.firestore(); auth=firebase.auth();
+    db=firebase.firestore(); auth=firebase.auth(); auth.languageCode="es";
     auth.onAuthStateChanged(account=>{
       stopSession(); saved=null;
       Object.assign(S,{mode:account?"loading":"login",uid:account?.uid||null,canWrite:false,canAdmin:false,readOnly:false,stale:true,unseeded:false,cfgDirty:false,cfg:defaultConfig(),juntas:{},actas:{}});
@@ -483,32 +485,21 @@ async function start(){
       OKEY="control-electoral-urdaneta-pendientes:"+window.FIREBASE_CONFIG.projectId+":"+account.uid;
       try{ PEND=JSON.parse(localStorage.getItem(OKEY)||"{}")||{}; }catch(e){}
       let stopData=()=>{};
-      let grantingRole=false, active=true;
       const roleRef=db.doc("usuarios/"+account.uid);
       const stopRole=roleRef.onSnapshot({includeMetadataChanges:true},doc=>{
         const role=doc.data()?.rol;
-        if(role!=="administrador" && !doc.metadata.fromCache && !grantingRole){
-          grantingRole=true;
-          roleRef.set({rol:"administrador"},{merge:true}).catch(()=>{
-            if(!active) return;
-            if(S.mode!=="db") S.mode="nodb";
-            toast("No se pudo asignar el rol de administrador. Recargue para reintentar.");
-            renderAll();
-          }).finally(()=>{ grantingRole=false; });
-        }
-        if(doc.metadata.hasPendingWrites) return;
         const allowed=["administrador","digitador","lector"].includes(role);
         S.readOnly=false;
         S.canAdmin=role==="administrador";
         S.canWrite=S.canAdmin || role==="digitador";
         if(!allowed){
-          stopData(); S.mode=grantingRole || doc.metadata.fromCache?"loading":"nodb"; S.cfg=defaultConfig(); S.juntas={}; S.actas={};
+          stopData(); S.mode=doc.metadata.fromCache?"loading":"nodb"; S.cfg=defaultConfig(); S.juntas={}; S.actas={};
         }else if(S.mode!=="db"){
           S.mode="db"; S.stale=true; stopData=subscribe();
         }
         renderAll();
       },()=>{ stopData(); S.mode="nodb"; S.canWrite=false; S.canAdmin=false; S.cfg=defaultConfig(); S.juntas={}; S.actas={}; renderAll(); });
-      stopSession=()=>{ active=false; stopRole(); stopData(); };
+      stopSession=()=>{ stopRole(); stopData(); };
       renderAll();
     });
   }catch(e){ S.mode="error"; renderAll(); }
@@ -618,11 +609,12 @@ function renderView(soft){
   const m=$("#main");
   const nJ=Object.keys(S.juntas).map(juntaInfo).filter(ji=>applies(S.entry.dig,ji)).length;
   if(soft && m.dataset.mode===S.mode && m.dataset.write===String(canWrite()) && v==="ingresar" && m.dataset.v==="ingresar" && $("#fJunta") && $("#fJunta").options.length-1===nJ){ const pb=$("#pendHost"); if(pb){ pb.innerHTML=pendBanner(); bindPend(); } refreshEntryMeta(); return; }
-  if(soft && m.dataset.mode===S.mode && m.dataset.write===String(canWrite()) && v==="config" && S.cfgDirty){ return; }
+  if(soft && m.dataset.mode===S.mode && m.dataset.admin===String(canAdmin()) && v==="config" && (S.cfgDirty || $("#userForm")?.open)){ return; }
   let top="";
 
   m.dataset.mode=S.mode;
   m.dataset.write=String(canWrite());
+  m.dataset.admin=String(canAdmin());
   if(["login","nodb","loading","error"].includes(S.mode)){
     m.dataset.v="";
     m.innerHTML=S.mode==="login"?
@@ -636,11 +628,11 @@ function renderView(soft){
         </label>
         <div class="login-actions">
           <button class="primary" type="submit">Entrar</button>
-          <button type="button" id="resetPassword">Configurar o recuperar contraseña</button>
+          <button type="button" id="resetPassword">Recuperar contraseña</button>
           <button type="button" id="googleSignIn">Continuar con Google</button>
         </div>
       </form>`:
-      '<div class="banner warn">'+({nodb:"La cuenta requiere un rol habilitado en Firebase.",loading:"Conectando…",error:"Firebase no se pudo iniciar. Revise la configuración y recargue."}[S.mode])+'</div>';
+      '<div class="banner warn">'+({nodb:"Esta cuenta aún no tiene acceso. Solicite una invitación a un administrador.",loading:"Conectando…",error:"Firebase no se pudo iniciar. Revise la configuración y recargue."}[S.mode])+'</div>';
     const form=$("#loginForm");
     if(form) form.onsubmit=async e=>{
       e.preventDefault();
@@ -675,7 +667,7 @@ function renderView(soft){
       reset.disabled=true;
       try{
         await auth.sendPasswordResetEmail(email.value.trim());
-        toast("Revise la bandeja de entrada para configurar su contraseña.");
+        toast("Si su correo está registrado, recibirá un enlace para cambiar la contraseña.");
       }catch(e){
         toast("No se pudo solicitar el enlace. Revise el correo y la conexión.");
       }finally{ reset.disabled=false; }
@@ -1133,6 +1125,105 @@ async function aplicarMatriz(){
   for(const [id,[d,t]] of ch){ try{ await writeDoc("juntas",id,{...S.juntas[id],delegado:d,tel:t}); ok++; }catch(e){ break; } }
   toast(`${ok} de ${ch.length} juntas actualizadas.`); renderAll();
 }
+const USER_ROLES={administrador:"Administrador",digitador:"Digitador",lector:"Lector"};
+function roleOptions(current){
+  return `<option value="" disabled${!current?" selected":""}>Elegir rol</option>`+
+    Object.entries(USER_ROLES).map(([role,label])=>`<option value="${role}"${role===current?" selected":""}>${label}</option>`).join("");
+}
+function viewUsers(){
+  return `<section class="card">
+    <h2>Usuarios</h2>
+    <details id="userForm">
+      <summary>Crear usuario</summary>
+      <form id="inviteUser" class="form-grid">
+        <label class="f">Correo<input name="email" type="email" maxlength="254" required></label>
+        <label class="f">Rol<select name="role" required>${roleOptions("")}</select></label>
+        <button type="submit" class="primary">Crear y enviar invitación</button>
+      </form>
+    </details>
+    <div id="userList"><p role="status">Cargando usuarios…</p></div>
+  </section>`;
+}
+async function createInvitedUser(email,role){
+  const nonce=Array.from(crypto.getRandomValues(new Uint8Array(24)),byte=>byte.toString(16).padStart(2,"0")).join("");
+  const secondary=firebase.initializeApp(window.FIREBASE_CONFIG,"invitaciones-"+nonce.slice(0,16));
+  try{
+    const inviteAuth=secondary.auth();
+    await inviteAuth.setPersistence(firebase.auth.Auth.Persistence.NONE);
+    const {user}=await inviteAuth.createUserWithEmailAndPassword(email,nonce+"Aa1!");
+    try{
+      await db.collection("usuarios").doc(user.uid).set({email,rol:role});
+    }catch(e){
+      try{ await user.delete(); }
+      catch(cleanupError){ throw new Error("La cuenta se creó sin acceso. Un administrador de Firebase debe revisar el registro.",{cause:cleanupError}); }
+      throw e;
+    }
+  }finally{
+    await secondary.delete().catch(()=>{});
+  }
+}
+async function sendUserInvitation(email){
+  try{
+    await auth.sendPasswordResetEmail(email);
+    return true;
+  }catch(e){ return false; }
+}
+function bindUsers(){
+  const form=$("#inviteUser"), host=$("#userList");
+  if(!form || !host) return;
+  const users=db.collection("usuarios");
+  async function load(){
+    try{
+      const snap=await users.get();
+      if(!host.isConnected) return;
+      const records=snap.docs.map(doc=>({...doc.data(),id:doc.id})).sort((a,b)=>(a.email||a.id).localeCompare(b.email||b.id));
+      host.innerHTML=tableHtml(["Correo","Rol","Acciones"],records.map(record=>[
+        esc(record.email||record.id),
+        record.id===S.uid?esc(USER_ROLES[record.rol]||"Sin acceso"):
+          `<select aria-label="Rol de ${esc(record.email||record.id)}" data-user-role="${esc(record.id)}">${roleOptions(record.rol)}</select>`,
+        record.email?`<button type="button" class="small" data-user-resend="${esc(record.email)}">Reenviar enlace</button>`:""
+      ]));
+      host.querySelectorAll("[data-user-role]").forEach(select=>select.onchange=async ()=>{
+        select.disabled=true;
+        try{ await users.doc(select.dataset.userRole).update({rol:select.value}); toast("Rol actualizado."); }
+        catch(e){ toast("No se pudo actualizar el rol."); }
+        finally{ await load(); }
+      });
+      host.querySelectorAll("[data-user-resend]").forEach(button=>button.onclick=async ()=>{
+        button.disabled=true;
+        const sent=await sendUserInvitation(button.dataset.userResend);
+        toast(sent?"Solicitud de correo enviada.":"No se pudo solicitar el correo. Intente más tarde.");
+        button.disabled=false;
+      });
+    }catch(e){
+      if(host.isConnected) host.textContent="No se pudo obtener la lista de usuarios.";
+    }
+  }
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    if(!canAdmin()) return;
+    const email=form.elements.email.value.trim().toLowerCase();
+    const role=form.elements.role.value;
+    if(!Object.hasOwn(USER_ROLES,role)) return;
+    const button=form.querySelector("button");
+    button.disabled=true;
+    try{
+      await createInvitedUser(email,role);
+      form.reset();
+      const sent=await sendUserInvitation(email);
+      toast(sent?"Usuario creado. Se solicitó el correo para definir su contraseña.":"Usuario creado. Use Reenviar enlace para solicitar el correo de nuevo.");
+      await load();
+    }catch(e){
+      const message={
+        "auth/email-already-in-use":"Este correo ya está registrado. Consulte la lista de usuarios.",
+        "auth/too-many-requests":"Firebase limitó las solicitudes. Intente más tarde.",
+        "permission-denied":"Solo un administrador puede gestionar usuarios."
+      }[e.code];
+      toast(message||(!e.code && e.message)||"No se pudo crear la cuenta.");
+    }finally{ button.disabled=false; }
+  };
+  void load();
+}
 function viewConfig(){
   if(!S.cfgDirty) draft=JSON.parse(JSON.stringify(S.cfg));
   const c=draft; const adm=canAdmin(); const dis=adm?"":" disabled";
@@ -1157,10 +1248,12 @@ function viewConfig(){
   <section class="card"><h2>Recintos electorales</h2><p class="hint">La cabecera cantonal es Urbana (vota concejal urbano); las parroquias rurales votan concejal rural y junta parroquial. El prefijo distingue juntas con el mismo número en zonas distintas: la junta 1F de Catarama es CAT-1F y la de Pijullo es PIJ-1F.</p>
    <div style="margin-top:10px">${recs||`<p class="hint">Sin recintos todavía.</p>`}</div>${adm?`<button type="button" class="small" id="rAdd">Agregar recinto</button>`:""}</section>
   ${adm && MATRIZ_DELEG?`<section class="card"><h2>Delegados de la matriz</h2><p class="hint">Copia a cada junta el delegado y el teléfono de la matriz de delegados actualizada al 16 de noviembre. ${matrizDiff().length?`Hay ${matrizDiff().length} juntas con datos distintos.`:"Todas las juntas ya coinciden."}</p><button type="button" class="primary" id="matrizBtn"${matrizDiff().length?"":" disabled"}>Actualizar delegados</button></section>`:""}
+  ${adm && S.mode==="db"?viewUsers():""}
   <div class="grid2">${lists}</div>`;
 }
 function bindConfig(){
   if(!canAdmin()) return;
+  bindUsers();
   const mb=$("#matrizBtn"); if(mb) mb.onclick=aplicarMatriz;
   const dirty=()=>{ if(!S.cfgDirty){ S.cfgDirty=true; const sv=$("#cfgSave"); if(sv) sv.disabled=false; } };
   const num=(id,fn)=>{ const el=$(id); el.oninput=()=>{ fn(el.value); dirty(); }; };
