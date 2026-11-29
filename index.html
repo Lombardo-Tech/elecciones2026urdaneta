@@ -49,6 +49,7 @@ header.top{background:var(--surface);border-bottom:1px solid var(--line);positio
 .chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
 .chip.acc{background:var(--accent-soft);color:var(--accent);border-color:transparent}
 nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+#tabs[hidden],#tabs a[hidden]{display:none}
 nav.tabs a{font-family:var(--display);font-size:17px;font-weight:600;letter-spacing:.3px;color:var(--muted);text-decoration:none;padding:8px 12px;border-bottom:3px solid transparent;white-space:nowrap}
 nav.tabs a:hover{color:var(--ink)}
 nav.tabs a.on{color:var(--ink);border-bottom-color:var(--accent)}
@@ -182,7 +183,7 @@ details.tbl{margin-top:8px} details.tbl summary{cursor:pointer;color:var(--muted
       </div>
       <div class="chips" id="statusChips"><span class="chip">Conectando…</span></div>
     </div>
-    <nav class="tabs" id="tabs">
+    <nav class="tabs" id="tabs" aria-label="Secciones" hidden>
       <a href="#resumen" data-v="resumen">Resumen</a>
       <a href="#graficos" data-v="graficos">Gráficos</a>
       <a href="#ingresar" data-v="ingresar">Ingresar acta</a>
@@ -359,7 +360,7 @@ function savePend(){ try{ localStorage.setItem(OKEY, JSON.stringify(PEND)); disk
 function nPend(){ return Object.keys(PEND).length; }
 function nConf(){ return Object.values(PEND).filter(r=>r.conflict).length; }
 function cleanActa(r){ const o={...r}; delete o.pend; delete o.conflict; delete o.base; return o; }
-function mergeActas(){ if(S.mode!=="db") return; const m={...SERVER_ACTAS}; Object.entries(PEND).forEach(([id,r])=>{ m[id]={...r,pend:true}; }); S.actas=m; }
+function mergeActas(){ if(S.mode!=="db") return; const m={...SERVER_ACTAS}; if(S.canWrite) Object.entries(PEND).forEach(([id,r])=>{ m[id]={...r,pend:true}; }); S.actas=m; }
 
 function queueActa(id,rec){
   PEND[id]=rec;
@@ -430,7 +431,7 @@ setInterval(()=>{ if(ONLINE && nPend()>nConf()) flushPend(false); },20000);
 window.addEventListener("beforeunload",e=>{ if(nPend()){ e.preventDefault(); e.returnValue=""; } });
 function pendBanner(){
   let t="";
-  if(S.mode!=="db") return t;
+  if(S.mode!=="db" || !S.canWrite) return t;
   if(!ONLINE) t+=`<div class="banner bad"><span>Sin conexión. Las actas que guarde quedan en este equipo y se envían solas cuando vuelva la señal. No cierre ni recargue esta página.</span></div>`;
   const n=nPend(), c=nConf();
   if(n>c) t+=`<div class="banner warn"><span>${n-c} ${n-c===1?"acta guardada en este equipo, pendiente":"actas guardadas en este equipo, pendientes"} de enviar${diskOK?"":" (solo en memoria: no recargue la página)"}.</span><button class="small" id="flushBtn"${flushing?" disabled":""}>${flushing?"Enviando…":"Enviar pendientes"}</button></div>`;
@@ -496,16 +497,18 @@ async function start(){
       let stopData=()=>{};
       const roleRef=db.doc("usuarios/"+account.uid);
       const stopRole=roleRef.onSnapshot({includeMetadataChanges:true},doc=>{
+        if(doc.metadata.fromCache) return;
         const role=doc.data()?.rol;
         const allowed=["administrador","digitador","lector"].includes(role);
         S.readOnly=false;
         S.canAdmin=role==="administrador";
         S.canWrite=S.canAdmin || role==="digitador";
         if(!allowed){
-          stopData(); S.mode=doc.metadata.fromCache?"loading":"nodb"; S.cfg=defaultConfig(); S.juntas={}; S.actas={};
+          stopData(); S.mode="nodb"; S.cfg=defaultConfig(); S.juntas={}; S.actas={};
         }else if(S.mode!=="db"){
           S.mode="db"; S.stale=true; stopData=subscribe();
         }
+        mergeActas();
         renderAll();
       },()=>{ stopData(); S.mode="nodb"; S.canWrite=false; S.canAdmin=false; S.cfg=defaultConfig(); S.juntas={}; S.actas={}; renderAll(); });
       stopSession=()=>{ stopRole(); stopData(); };
@@ -593,7 +596,7 @@ function exitDemo(){ if(saved){ S.mode=saved.mode; S.cfg=saved.cfg; S.juntas=sav
 function renderChips(){
   const c=[];
   if(S.mode==="db") c.push(!ONLINE?`<span class="chip bad">Sin conexión</span>`:S.stale?`<span class="chip warn">Sin confirmar conexión</span>`:`<span class="chip ok">Compartido en línea</span>`);
-  if(S.mode==="db" && nPend()) c.push(`<span class="chip warn">${fmt(nPend())} por enviar</span>`);
+  if(S.mode==="db" && S.canWrite && nPend()) c.push(`<span class="chip warn">${fmt(nPend())} por enviar</span>`);
   if(S.mode==="local") c.push(`<span class="chip warn">Solo este navegador</span>`);
   if(S.mode==="nodb") c.push(`<span class="chip bad">Sin acceso a los resultados</span>`);
   if(S.mode==="demo") c.push(`<span class="chip acc">Datos de ejemplo</span>`);
@@ -612,9 +615,29 @@ function renderAll(){ renderChips(); renderView(true); }
 function canWrite(){ return S.mode==="demo"||(!S.readOnly && S.canWrite); }
 function canAdmin(){ return S.mode==="demo"||(canWrite() && S.canAdmin); }
 
+function allowedViews(){
+  if(S.mode==="demo" || S.mode==="local") return VIEWS;
+  if(S.mode!=="db") return [];
+  if(S.canAdmin) return VIEWS;
+  return S.canWrite?["ingresar"]:["resumen","graficos"];
+}
 function renderView(soft){
-  const v=S.view;
-  document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));
+  const allowed=allowedViews();
+  const requested=location.hash.slice(1);
+  const v=allowed.includes(requested)?requested:allowed[0];
+  if(v && requested && requested!==v){
+    history.replaceState(history.state,"","#"+v);
+    toast("No tiene permiso para acceder a esa pestaña.");
+  }
+  if(S.view==="config" && v!=="config") S.cfgDirty=false;
+  S.view=v;
+  $("#tabs").hidden=!allowed.length;
+  document.querySelectorAll("#tabs a").forEach(a=>{
+    a.hidden=!allowed.includes(a.dataset.v);
+    const current=a.dataset.v===v;
+    a.classList.toggle("on",current);
+    if(current) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
+  });
   const m=$("#main");
   const nJ=Object.keys(S.juntas).map(juntaInfo).filter(ji=>applies(S.entry.dig,ji)).length;
   if(soft && m.dataset.mode===S.mode && m.dataset.write===String(canWrite()) && v==="ingresar" && m.dataset.v==="ingresar" && $("#fJunta") && $("#fJunta").options.length-1===nJ){ const pb=$("#pendHost"); if(pb){ pb.innerHTML=pendBanner(); bindPend(); } refreshEntryMeta(); return; }
@@ -691,7 +714,7 @@ function viewResumen(){
   const allIng = DIGS.reduce((s,d)=>s+results(d.k, d.k==="jp"?jpParr():"").ing,0);
   h+=`<section class="card"><div class="spread"><div><h2>Avance general</h2><div class="hint">${fmt(allIng)} de ${fmt(allExp)} actas esperadas en las cuatro dignidades${S.cfg.solo?" · el resultado excluye actas inconsistentes":" · el resultado incluye todas las actas ingresadas"}</div></div><div class="big">${pct(allIng,allExp)}</div></div>
   <div class="prog" style="margin-top:10px" role="progressbar" aria-valuenow="${allExp?Math.round(100*allIng/allExp):0}" aria-valuemin="0" aria-valuemax="100"><i style="width:${allExp?Math.min(100,100*allIng/allExp):0}%"></i></div>
-  ${bad.length?`<details style="margin-top:12px"${bad.length<=8?" open":""}><summary><b>${bad.length} actas con alerta</b> <span class="hint">(revisar contra el acta física; las inconsistentes son candidatas a reclamo)</span></summary><ul class="alerts">${bad.sort((x,y)=>sortCodes(x.a.code,y.a.code)).map(b=>`<li><span class="pill ${estClass(b.e.est)}">${esc(b.e.est)}</span> Junta <b>${esc(b.a.code)}</b> · ${esc(DIG[b.a.dig].name)} · ${esc(b.e.ji?b.e.ji.recinto:"")}${b.e.dif?` · diferencia ${fmt(b.e.dif)}`:""}${b.a.firmas==="No"?" · sin firmas":""} <a href="#ingresar" data-edit="${esc(b.id)}">Revisar</a></li>`).join("")}</ul></details>`:""}
+  ${bad.length?`<details style="margin-top:12px"${bad.length<=8?" open":""}><summary><b>${bad.length} actas con alerta</b> <span class="hint">(revisar contra el acta física; las inconsistentes son candidatas a reclamo)</span></summary><ul class="alerts">${bad.sort((x,y)=>sortCodes(x.a.code,y.a.code)).map(b=>`<li><span class="pill ${estClass(b.e.est)}">${esc(b.e.est)}</span> Junta <b>${esc(b.a.code)}</b> · ${esc(DIG[b.a.dig].name)} · ${esc(b.e.ji?b.e.ji.recinto:"")}${b.e.dif?` · diferencia ${fmt(b.e.dif)}`:""}${b.a.firmas==="No"?" · sin firmas":""}${canWrite()?` <a href="#ingresar" data-edit="${esc(b.id)}">Revisar</a>`:""}</li>`).join("")}</ul></details>`:""}
   </section>`;
   h+=`<div class="grid2">`+DIGS.map(d=>digCard(d)).join("")+`</div>`;
   return h;
@@ -1316,13 +1339,10 @@ function bindConfig(){
 
 // ------------------------------------------------------------------ navegación
 function route(){
-  const h=(location.hash||"").replace("#","");
-  const v=VIEWS.includes(h)?h:"resumen";
-  if(S.view==="config" && v!=="config" && S.cfgDirty){ S.cfgDirty=false; }
-  S.view=v; renderView(false); window.scrollTo({top:0});
+  renderView(false);
+  window.scrollTo({top:0});
 }
 window.addEventListener("hashchange",route);
-const h0=(location.hash||"").replace("#",""); if(VIEWS.includes(h0)) S.view=h0;
 renderAll();
 start();
 })();
