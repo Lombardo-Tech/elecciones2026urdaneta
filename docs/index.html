@@ -624,6 +624,7 @@ function renderView(soft){
         <div class="login-actions">
           <button class="primary" type="submit">Entrar</button>
           <button type="button" id="resetPassword">Configurar o recuperar contraseña</button>
+          <button type="button" id="googleSignIn">Continuar con Google</button>
         </div>
       </form>`:
       '<div class="banner warn">'+({nodb:"La cuenta requiere un rol habilitado en Firebase.",loading:"Conectando…",error:"Firebase no se pudo iniciar. Revise la configuración y recargue."}[S.mode])+'</div>';
@@ -635,6 +636,24 @@ function renderView(soft){
       try{ await auth.signInWithEmailAndPassword(form.elements.email.value.trim(),form.elements.password.value); }
       catch(e){ toast("No se pudo iniciar sesión. Revise sus credenciales y la conexión."); }
       finally{ button.disabled=false; }
+    };
+    const google=$("#googleSignIn");
+    if(google) google.onclick=async ()=>{
+      google.disabled=true;
+      try{
+        const provider=new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({prompt:"select_account"});
+        await auth.signInWithPopup(provider);
+      }catch(e){
+        const messages={
+          "auth/popup-blocked":"Permita las ventanas emergentes e intente de nuevo.",
+          "auth/popup-closed-by-user":"Se cerró la ventana de acceso con Google.",
+          "auth/unauthorized-domain":"Este dominio no está autorizado para el acceso con Google.",
+          "auth/operation-not-allowed":"El acceso con Google no está habilitado en Firebase.",
+          "auth/account-exists-with-different-credential":"Este correo ya usa otro método de acceso. Entre con ese método."
+        };
+        toast(messages[e.code]||"No se pudo iniciar sesión con Google. Intente de nuevo.");
+      }finally{ google.disabled=false; }
     };
     const reset=$("#resetPassword");
     if(reset) reset.onclick=async ()=>{
