@@ -1,0 +1,1172 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conteo de Actas Urdaneta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* Layout: barra de estado arriba, pestañas, y vistas densas tipo centro de cómputo; cada acta lleva su estado como pastilla de color */
+  --bg:#f3f4f0; --surface:#ffffff; --surface-2:#f8f9f6; --ink:#16212b; --muted:#5b6670; --line:#dcdfd8;
+  --accent:#1f4fd1; --accent-soft:#e7edfc; --flag:#f2b705;
+  --ok:#17733a; --ok-soft:#e2f2e7; --bad:#b42318; --bad-soft:#fbe6e3; --warn:#8f5400; --warn-soft:#fcefd4;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Source Sans 3",Arial,Helvetica,sans-serif;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11161b; --surface:#192028; --surface-2:#1e2630; --ink:#e8ecef; --muted:#9aa5ae; --line:#2c3640;
+    --accent:#7d9cff; --accent-soft:#1e2a4a; --flag:#f2c230;
+    --ok:#5fcf86; --ok-soft:#173326; --bad:#ff8a7a; --bad-soft:#3a1d1a; --warn:#f0b65a; --warn-soft:#382a12;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11161b; --surface:#192028; --surface-2:#1e2630; --ink:#e8ecef; --muted:#9aa5ae; --line:#2c3640;
+  --accent:#7d9cff; --accent-soft:#1e2a4a; --flag:#f2c230;
+  --ok:#5fcf86; --ok-soft:#173326; --bad:#ff8a7a; --bad-soft:#3a1d1a; --warn:#f0b65a; --warn-soft:#382a12;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45}
+.num,td.n,th.n{font-variant-numeric:tabular-nums}
+header.top{background:var(--surface);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}
+.top-in{max-width:1180px;margin:0 auto;padding:12px 16px 0;display:flex;flex-direction:column;gap:10px}
+.brand{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand h1{font-family:var(--display);font-weight:700;font-size:28px;letter-spacing:.3px;margin:0;line-height:1;text-wrap:balance}
+.brand h1 .stripe{display:inline-block;width:10px;height:22px;background:var(--flag);margin-right:8px;vertical-align:-2px;border-radius:2px}
+.brand .sub{color:var(--muted);font-size:13px;margin-top:4px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.chip.warn{background:var(--warn-soft);color:var(--warn);border-color:transparent}
+.chip.acc{background:var(--accent-soft);color:var(--accent);border-color:transparent}
+nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav.tabs a{font-family:var(--display);font-size:17px;font-weight:600;letter-spacing:.3px;color:var(--muted);text-decoration:none;padding:8px 12px;border-bottom:3px solid transparent;white-space:nowrap}
+nav.tabs a:hover{color:var(--ink)}
+nav.tabs a.on{color:var(--ink);border-bottom-color:var(--accent)}
+nav.tabs a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{max-width:1180px;margin:0 auto;padding:18px 16px 60px;display:flex;flex-direction:column;gap:16px}
+.banner{padding:10px 14px;border-radius:8px;font-size:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.banner.warn{background:var(--warn-soft);color:var(--warn)}
+.banner.acc{background:var(--accent-soft);color:var(--accent)}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px}
+.card h2{font-family:var(--display);font-size:22px;font-weight:700;margin:0 0 2px;letter-spacing:.2px;text-wrap:balance}
+.card h3{font-family:var(--display);font-size:18px;font-weight:600;margin:0 0 8px}
+.hint{color:var(--muted);font-size:13px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:12px 0}
+.kpi{background:var(--surface-2);border-radius:8px;padding:8px 10px}
+.kpi .v{font-family:var(--display);font-size:26px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--muted)}
+.prog{height:10px;background:var(--surface-2);border-radius:999px;overflow:hidden;border:1px solid var(--line)}
+.prog > i{display:block;height:100%;background:var(--accent)}
+.rowflex{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.spread{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.bars{display:flex;flex-direction:column;gap:7px;margin-top:10px}
+.bar{display:grid;grid-template-columns:minmax(120px,1.7fr) 1fr auto;gap:10px;align-items:center;font-size:14px}
+.bar .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .name b{font-family:var(--display);font-size:16px;margin-right:4px}
+.bar .track{height:16px;background:var(--surface-2);border-radius:4px;position:relative;overflow:hidden}
+.bar .track i{position:absolute;inset:0 auto 0 0;background:#9aa6b2;border-radius:4px}
+.bar.ours .track i{background:var(--accent)}
+.bar.ours .name{font-weight:700;color:var(--accent)}
+.bar .val{text-align:right;font-variant-numeric:tabular-nums;min-width:118px}
+.bar .val small{color:var(--muted);margin-left:4px}
+.seat{display:inline-block;min-width:22px;text-align:center;font-family:var(--display);font-weight:700;background:var(--ink);color:var(--surface);border-radius:4px;padding:0 5px;margin-left:6px}
+.seat.zero{background:var(--surface-2);color:var(--muted)}
+.winner{margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--surface-2);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.winner b{font-family:var(--display);font-size:20px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);font-weight:700;background:var(--surface-2);position:sticky;top:0}
+td.n,th.n{text-align:right}
+tr.ours td{background:var(--accent-soft)}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.none{background:var(--surface-2);color:var(--muted)}
+button,.btn{font:inherit;font-weight:600;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--muted)}
+button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+:root[data-theme="dark"] button.primary{color:#0b1020}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) button.primary{color:#0b1020}}
+button.danger{color:var(--bad)}
+button.small{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{border-radius:999px}
+.seg button.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600;color:var(--muted)}
+input,select,textarea{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-width:0}
+input[type=number]{font-variant-numeric:tabular-nums}
+#loginForm{width:100%;max-width:420px;margin:24px auto;display:grid;gap:14px;padding:clamp(16px,5vw,28px)}
+#loginForm h2{margin:0 0 4px}
+#loginForm input,#loginForm button{min-height:44px}
+.login-actions{display:grid;gap:8px;margin-top:6px}
+textarea{width:100%;min-height:90px;resize:vertical}
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.entry{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.entry{grid-template-columns:1fr}}
+.votes{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.vrow{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center;padding:6px 8px;border-radius:8px;background:var(--surface-2)}
+.vrow.ours{background:var(--accent-soft)}
+.vrow .lab b{font-family:var(--display);font-size:18px;margin-right:6px}
+.vrow input{text-align:right;font-size:18px;font-weight:600;padding:6px 10px}
+.vrow.key{background:transparent;border:1px solid var(--line)}
+.check{position:sticky;top:120px}
+.big{font-family:var(--display);font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--surface);padding:10px 16px;border-radius:8px;font-weight:600;z-index:20;max-width:90vw}
+.empty{padding:22px;text-align:center;color:var(--muted)}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:12px}
+.step{border:1px solid var(--line);border-radius:8px;padding:12px;background:var(--surface-2)}
+.step b{font-family:var(--display);font-size:18px;display:block}
+.listedit{display:grid;grid-template-columns:80px 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
+.recedit{display:grid;grid-template-columns:2fr 1.1fr 100px 80px 90px 1.3fr 1fr auto;gap:6px;align-items:center;margin-bottom:6px}
+@media (max-width:760px){.recedit{grid-template-columns:1fr 1fr}}
+.alerts li{margin:4px 0}
+.vh{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+label.btn{display:inline-flex;align-items:center;cursor:pointer}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.inline-confirm{display:inline-flex;gap:4px;align-items:center}
+@media (prefers-reduced-motion: no-preference){.prog > i{transition:width .4s ease}}
+:root{--other:#7f8b98;--grid:#e3e6e0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--other:#6b7783;--grid:#2c3640}}
+:root[data-theme="dark"]{--other:#6b7783;--grid:#2c3640}
+svg.chart{width:100%;height:auto;display:block;overflow:visible}
+svg.chart text{fill:var(--ink);font-family:var(--body);font-size:13px}
+svg.chart text.mut{fill:var(--muted);font-size:12px}
+svg.chart text.val{font-variant-numeric:tabular-nums;font-weight:600}
+svg.chart [data-tip]{cursor:default}
+svg.chart [data-tip]:hover{opacity:.85}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0 4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#tip{position:fixed;z-index:30;pointer-events:none;background:var(--ink);color:var(--surface);font-size:13px;padding:6px 9px;border-radius:6px;max-width:260px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.18)}
+details.tbl{margin-top:8px} details.tbl summary{cursor:pointer;color:var(--muted);font-size:13px}
+.seats{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.seatrow{display:grid;grid-template-columns:minmax(120px,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.seatbox{display:flex;gap:4px;flex-wrap:wrap}
+.seatbox i{width:22px;height:22px;border-radius:4px;background:var(--other)}
+.seatbox i.ours{background:var(--accent)}
+@media (max-width:520px){.bar{grid-template-columns:1fr auto}.bar .track{grid-column:1 / -1;order:3}.vrow{grid-template-columns:1fr 110px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div>
+        <h1><span class="stripe"></span>Conteo de Actas <span id="hdrCanton">Urdaneta</span></h1>
+        <div class="sub">Elecciones seccionales del 29 de noviembre de 2026 · Conteo propio a partir de las actas de los delegados</div>
+      </div>
+      <div class="chips" id="statusChips"><span class="chip">Conectando…</span></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <a href="#resumen" data-v="resumen">Resumen</a>
+      <a href="#graficos" data-v="graficos">Gráficos</a>
+      <a href="#ingresar" data-v="ingresar">Ingresar acta</a>
+      <a href="#actas" data-v="actas">Actas</a>
+      <a href="#recintos" data-v="recintos">Por recinto</a>
+      <a href="#juntas" data-v="juntas">Juntas y delegados</a>
+      <a href="#config" data-v="config">Configuración</a>
+    </nav>
+  </div>
+</header>
+<main id="main"></main>
+<div id="toastHost"></div>
+<div id="tip" hidden></div>
+
+<script src="firebase-config.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore-compat.js"></script>
+<script>
+(function(){
+"use strict";
+// ------------------------------------------------------------------ constantes
+const DIGS = [
+  {k:"alc", name:"Alcalde", tipo:null},
+  {k:"cu", name:"Concejal urbano", tipo:"Urbana", seats:"cu"},
+  {k:"cr", name:"Concejal rural", tipo:"Rural", seats:"cr"},
+  {k:"jp", name:"Junta parroquial", tipo:"Rural", seats:"jp"}
+];
+const DIG = Object.fromEntries(DIGS.map(d=>[d.k,d]));
+const VIEWS = ["resumen","graficos","ingresar","actas","recintos","juntas","config"];
+const LSKEY = "control-electoral-urdaneta-v1";
+
+function defaultConfig(){
+  return {canton:"Urdaneta", nuestra:"1-91", seats:{cu:1,cr:4,jp:5}, solo:false, umbral:0.01, parroquiaJP:"Ricaurte",
+    listas:{alc:[], cu:[], cr:[], jp:[]}, recintos:[]};
+}
+
+// ------------------------------------------------------------------ estado
+const S = {
+  mode:"loading",        // db | local | demo | loading
+  cfg: defaultConfig(),
+  juntas:{},             // code -> junta
+  actas:{},              // id -> acta
+  canWrite:false, canAdmin:false, readOnly:false,
+  uid:null,
+  view:"resumen",
+  entry:{dig:"alc", code:""},
+  filt:{dig:"", est:"", rec:"", q:""},
+  jpParr:"", cfgDirty:false, stale:false, saved:null
+};
+let db=null, auth=null, stopSession=()=>{};
+
+// ------------------------------------------------------------------ utilidades
+const $ = s=>document.querySelector(s);
+function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+const fmt = n=>Number(n||0).toLocaleString("es-EC");
+const pct = (a,b)=> b? (100*a/b).toLocaleString("es-EC",{minimumFractionDigits:1,maximumFractionDigits:1})+"%" : "0,0%";
+const toInt = v=>{ if(v===""||v==null) return null; const n=parseInt(String(v).replace(/\D/g,""),10); return isNaN(n)?null:n; };
+function toast(msg){ const h=$("#toastHost"); h.innerHTML=`<div class="toast" role="status">${esc(msg)}</div>`; clearTimeout(toast.t); toast.t=setTimeout(()=>h.innerHTML="",2600); }
+function hhmm(iso){ if(!iso) return ""; try{const d=new Date(iso); return d.toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"});}catch(e){return "";} }
+function codeOf(num,sexo,pref){ const p=String(pref||"").trim().toUpperCase(); return (p?p+"-":"")+String(parseInt(num,10))+String(sexo||"").toUpperCase(); }
+function prefOf(recName){ const r=recByName(recName); return r&&r.pref?r.pref:""; }
+function actaId(dk,code){ return dk+"_"+code; }
+function listas(dk){ return (S.cfg.listas&&S.cfg.listas[dk])||[]; }
+function isOurs(n){ return String(n).trim()===String(S.cfg.nuestra).trim(); }
+function cands(l){ return Array.isArray(l.cands)?l.cands:[]; }
+function headName(dk,l){ const c=cands(l); return dk==="alc"&&c[0]? c[0].p : (l.name||""); }
+function listLabel(l,dk){ const c=cands(l); return "Lista "+l.n+(dk==="alc"&&c[0]?" · "+c[0].p:(l.name?" · "+l.name:"")); }
+function recByName(name){ return (S.cfg.recintos||[]).find(r=>r.name===name)||null; }
+function juntaInfo(code){
+  const j=S.juntas[code]; if(!j) return null;
+  const r=recByName(j.recinto)||{};
+  return {...j, code, parroquia:r.parroquia||"", tipo:r.tipo||""};
+}
+function codeKey(c){ const m=String(c).match(/^(?:([A-Z]+)-)?(\d+)([A-Z]*)$/); return m?[m[1]||"",parseInt(m[2],10),m[3]]:[String(c),0,""]; }
+function sortCodes(a,b){ const x=codeKey(a), y=codeKey(b); return x[0].localeCompare(y[0]) || x[1]-y[1] || x[2].localeCompare(y[2]); }
+function ruralParroquias(){ return [...new Set((S.cfg.recintos||[]).filter(r=>r.tipo==="Rural"&&r.parroquia).map(r=>r.parroquia))]; }
+function jpParr(){ const ps=ruralParroquias(); if(S.jpParr && ps.includes(S.jpParr)) return S.jpParr; if(S.cfg.parroquiaJP && ps.includes(S.cfg.parroquiaJP)) return S.cfg.parroquiaJP; return ps[0]||""; }
+function applies(dk, ji){ const d=DIG[dk]; return !d.tipo || (ji && ji.tipo===d.tipo); }
+
+// ------------------------------------------------------------------ lógica electoral
+function evalActa(a){
+  const ji=juntaInfo(a.code);
+  const sumL = listas(a.dig).reduce((s,l)=>s+(Number((a.votos||{})[l.n])||0),0);
+  const total = (Number(a.bl)||0)+(Number(a.nu)||0)+sumL;
+  const suf = a.suf==null||a.suf===""?null:Number(a.suf);
+  const dif = suf==null?null:suf-total;
+  const p = suf? Math.abs(dif)/suf : null;
+  let est="OK";
+  if(!ji) est="JUNTA NO REGISTRADA";
+  else if(!applies(a.dig,ji)) est="NO CORRESPONDE";
+  else if(suf==null) est="SIN SUFRAGANTES";
+  else if((p!=null && p>Number(S.cfg.umbral||0.01)) || a.firmas==="No") est="INCONSISTENTE";
+  else if(ji.electores && suf>ji.electores) est="SUPERA ELECTORES";
+  const counts = est==="OK" || (!S.cfg.solo && (est==="INCONSISTENTE"||est==="SUPERA ELECTORES"));
+  return {ji, sumL, total, suf, dif, p, est, counts};
+}
+function estClass(e){ return e==="OK"?"ok":e==="INCONSISTENTE"?"bad":"warn"; }
+function scopeJuntas(dk, parr){
+  return Object.keys(S.juntas).map(juntaInfo).filter(ji=>applies(dk,ji) && (dk!=="jp"||ji.parroquia===parr));
+}
+function results(dk, parr){
+  const L=listas(dk); const votes={}; L.forEach(l=>votes[l.n]=0);
+  let suf=0,bl=0,nu=0,ing=0,ok=0,bad=0,oth=0;
+  const expected=scopeJuntas(dk,parr).length;
+  Object.values(S.actas).forEach(a=>{
+    if(a.dig!==dk) return;
+    const e=evalActa(a);
+    if(dk==="jp" && (!e.ji || e.ji.parroquia!==parr)) return;
+    ing++; if(e.est==="OK") ok++; else if(e.est==="INCONSISTENTE") bad++; else oth++;
+    if(!e.counts) return;
+    suf+=e.suf||0; bl+=Number(a.bl)||0; nu+=Number(a.nu)||0;
+    L.forEach(l=>votes[l.n]+=Number((a.votos||{})[l.n])||0);
+  });
+  const valid=L.reduce((s,l)=>s+votes[l.n],0);
+  return {L,votes,suf,bl,nu,valid,ing,ok,bad,oth,expected};
+}
+// D'Hondt: votos de cada lista divididos para 1, 2, 3...; los escaños van a los cocientes más altos
+function dhondt(L, votes, seats){
+  const alloc={}; L.forEach(l=>alloc[l.n]=0); let tie=false;
+  let lastQ=0;
+  if(!seats) return {alloc,tie,lastQ};
+  for(let s=0;s<seats;s++){
+    let best=null,bq=-1,second=-1;
+    L.forEach(l=>{ const v=votes[l.n]||0; if(v<=0) return; const q=v/(alloc[l.n]+1);
+      if(q>bq){second=bq;bq=q;best=l.n;} else if(q>second){second=q;} });
+    if(best==null) break;
+    if(s===seats-1 && second===bq) tie=true;
+    alloc[best]++; lastQ=bq;
+  }
+  return {alloc,tie,lastQ};
+}
+
+// ------------------------------------------------------------------ almacenamiento
+function persistLocal(){ if(S.mode!=="local") return; try{ localStorage.setItem(LSKEY, JSON.stringify({cfg:S.cfg,juntas:S.juntas,actas:S.actas})); }catch(e){} }
+async function writeDoc(col,id,data){
+  if(S.mode==="demo"){ applyLocal(col,id,data); return; }
+  if(S.mode==="db"){
+    try{ await db.collection(col).doc(id).set(data); }
+    catch(e){ handleWriteError(e); throw e; }
+    return;
+  }
+  applyLocal(col,id,data); persistLocal();
+}
+async function deleteDoc(col,id){
+  if(S.mode==="db" && col==="actas" && flushing){ toast("Espere a que termine la sincronización."); throw new Error("sync-in-progress"); }
+  if(S.mode==="db"){
+    try{
+      if(col!=="actas" || SERVER_ACTAS[id]) await db.collection(col).doc(id).delete();
+      if(col==="actas" && PEND[id]){ delete PEND[id]; savePend(); mergeActas(); renderAll(); }
+    }catch(e){ handleWriteError(e); throw e; }
+    return;
+  }
+  if(col==="juntas") delete S.juntas[id]; else delete S.actas[id];
+  persistLocal(); renderAll();
+}
+async function writeConfig(cfg){
+  if(S.mode==="db"){ try{ await db.doc("config/main").set(cfg); }catch(e){ handleWriteError(e); throw e; } return; }
+  S.cfg=cfg; persistLocal(); renderAll();
+}
+function applyLocal(col,id,data){ if(col==="juntas") S.juntas[id]=data; else S.actas[id]=data; renderAll(); }
+function handleWriteError(e){
+  const c=e&&e.code;
+  if(c==="permission-denied" || c==="unauthenticated"){ S.readOnly=true; toast("No tiene permiso para guardar. Solicite acceso al administrador."); renderAll(); }
+  else if(c==="resource-exhausted"){ toast("La base de datos está llena: elimine registros de prueba."); }
+  else toast("No se pudo guardar. Revise la conexión e intente otra vez.");
+}
+
+// ------------------------------------------------------------------ sin conexión: actas pendientes en este equipo
+let OKEY="control-electoral-urdaneta-pendientes-v1";
+let PEND={}, SERVER_ACTAS={}, ONLINE=(navigator.onLine!==false), flushing=false, diskOK=true;
+try{ PEND=JSON.parse(localStorage.getItem(OKEY)||"{}")||{}; }catch(e){ PEND={}; }
+function savePend(){ try{ localStorage.setItem(OKEY, JSON.stringify(PEND)); diskOK=true; }catch(e){ diskOK=false; } return diskOK; }
+function nPend(){ return Object.keys(PEND).length; }
+function nConf(){ return Object.values(PEND).filter(r=>r.conflict).length; }
+function cleanActa(r){ const o={...r}; delete o.pend; delete o.conflict; delete o.base; return o; }
+function mergeActas(){ if(S.mode!=="db") return; const m={...SERVER_ACTAS}; Object.entries(PEND).forEach(([id,r])=>{ m[id]={...r,pend:true}; }); S.actas=m; }
+
+function queueActa(id,rec){
+  PEND[id]=rec;
+  if(!savePend()) toast("Este equipo no permite guardar en disco: no cierre ni recargue la página hasta que se envíen las actas.");
+  mergeActas(); renderAll();
+}
+
+async function commitActa(id, rec){
+  const ref=db.collection("actas").doc(id);
+  return db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    const current=snap.exists?snap.data():null;
+    if(current && current.at===rec.at && current.by===rec.by) return null;
+    if((current?.at||"")!==(rec.base||"")) return {at:current?.at||"", by:current?.by||""};
+    tx.set(ref,cleanActa(rec));
+    return null;
+  });
+}
+async function saveActa(id,rec){
+  if(S.mode!=="db"){ await writeDoc("actas",id,rec); return "saved"; }
+  if(PEND[id]) rec.base=PEND[id].base;
+  queueActa(id,rec);
+  if(ONLINE) void flushPend(false);
+  return "queued";
+}
+async function flushPend(manual){
+  if(flushing || S.mode!=="db" || !canWrite() || !ONLINE) return;
+  const ids=Object.keys(PEND).filter(id=>!PEND[id].conflict);
+  if(!ids.length){ if(manual) toast("No hay actas pendientes de enviar."); return; }
+  const pending=PEND;
+  flushing=true; renderChips();
+  let sent=0, conflicts=0;
+  try{
+    for(const id of ids){
+      if(pending!==PEND || !canWrite()) break;
+      const rec=pending[id];
+      if(!rec || rec.conflict) continue;
+      const conflict=await commitActa(id,rec);
+      if(pending!==PEND) break;
+      if(conflict){
+        if(pending[id]) pending[id].conflict=conflict;
+        conflicts++;
+      }else{
+        SERVER_ACTAS[id]=cleanActa(rec);
+        if(pending[id]===rec) delete pending[id];
+        else if(pending[id]) pending[id].base=rec.at;
+        sent++;
+      }
+      savePend();
+    }
+  }catch(e){
+    if(manual || !["unavailable","deadline-exceeded","aborted"].includes(e.code)) handleWriteError(e);
+  }finally{
+    flushing=false; mergeActas(); renderAll();
+  }
+  if(conflicts) toast("Hay actas con cambios simultáneos. Revise el aviso para decidir cuál conservar.");
+  else if(sent) toast(sent+" acta(s) sincronizada(s).");
+}
+
+function resolveConf(id,keepMine){
+  const r=PEND[id]; if(!r) return;
+  if(keepMine){ r.base=r.conflict?.at||""; delete r.conflict; savePend(); flushPend(true); }
+  else { delete PEND[id]; savePend(); mergeActas(); renderAll(); toast("Se descartaron los datos de este equipo para esa junta."); }
+}
+window.addEventListener("online",()=>{ ONLINE=true; renderAll(); setTimeout(()=>flushPend(false),2500); });
+window.addEventListener("offline",()=>{ ONLINE=false; renderAll(); });
+setInterval(()=>{ if(ONLINE && nPend()>nConf()) flushPend(false); },20000);
+window.addEventListener("beforeunload",e=>{ if(nPend()){ e.preventDefault(); e.returnValue=""; } });
+function pendBanner(){
+  let t="";
+  if(S.mode!=="db") return t;
+  if(!ONLINE) t+=`<div class="banner bad"><span>Sin conexión. Las actas que guarde quedan en este equipo y se envían solas cuando vuelva la señal. No cierre ni recargue esta página.</span></div>`;
+  const n=nPend(), c=nConf();
+  if(n>c) t+=`<div class="banner warn"><span>${n-c} ${n-c===1?"acta guardada en este equipo, pendiente":"actas guardadas en este equipo, pendientes"} de enviar${diskOK?"":" (solo en memoria: no recargue la página)"}.</span><button class="small" id="flushBtn"${flushing?" disabled":""}>${flushing?"Enviando…":"Enviar pendientes"}</button></div>`;
+  Object.entries(PEND).filter(([,r])=>r.conflict).forEach(([id,r])=>{
+    t+=`<div class="banner bad"><span>Junta <b>${esc(r.code)}</b> · ${esc(DIG[r.dig]?DIG[r.dig].name:r.dig)}: mientras este equipo estaba sin conexión, ${esc(nameOf(r.conflict.by)||"otra persona")} la ingresó a las ${esc(hhmm(r.conflict.at))}. ¿Cuál vale?</span><span class="rowflex"><button class="small" data-keep="${esc(id)}">Usar los de este equipo</button><button class="small" data-drop="${esc(id)}">Dejar la otra</button></span></div>`;
+  });
+  return t;
+}
+function bindPend(){
+  const fb=$("#flushBtn"); if(fb) fb.onclick=()=>flushPend(true);
+  document.querySelectorAll("[data-keep]").forEach(b=>b.onclick=()=>resolveConf(b.dataset.keep,true));
+  document.querySelectorAll("[data-drop]").forEach(b=>b.onclick=()=>resolveConf(b.dataset.drop,false));
+}
+
+const SEED={"cfg": {"canton": "Urdaneta", "listas": {"alc": [{"cands": [{"p": "LEYTON MOREIRA VASQUEZ", "s": ""}], "n": "1-91", "name": "UNIR"}, {"cands": [{"p": "LEYDI ALAVA", "s": ""}], "n": "3-2", "name": "LA FUERZA DEL PUEBLO"}, {"cands": [{"p": "DORIS ZAMBRANO", "s": ""}], "n": "6", "name": "PARTIDO SOCIAL CRISTIANO"}, {"cands": [{"p": "MAYRA MACIAS FERNANDEZ", "s": ""}], "n": "7", "name": "MOVIMIENTO ACCION DEMOCRATICA NACIONAL, ADN"}, {"cands": [{"p": "BLANCA NAJERA", "s": ""}], "n": "100", "name": "MOVIMIENTO CRECER"}], "cr": [{"cands": [{"p": "JACQUELINE SUBIA VERA", "s": "MAURICIO PERALTA"}, {"p": "WLADIMIR CORDOVA", "s": "JOHANA RAMIREZ"}, {"p": "ELIANA POVEDA", "s": "FELIX OROZCO"}, {"p": "JAVIER VERA", "s": "SAMANTHA CEVALLOS MONTERO"}], "n": "1-91", "name": "UNIR"}, {"cands": [{"p": "NAIDELY POMA", "s": "LUIGGI LUIZ"}, {"p": "HOLGER PAREDES", "s": "KETTY CEVALLOS"}, {"p": "CECIA VERA", "s": "WALTER ARREAGA"}, {"p": "DANIEL MIRANDA", "s": "SONIA MERA"}], "n": "3-2", "name": "LA FUERZA DEL PUEBLO"}, {"cands": [{"p": "JIMMY ZAMBRANO", "s": "LOURDES ALMEIDA"}, {"p": "SILVIA ARROYO", "s": "MARIO GUERRERO"}, {"p": "GEOVANNY CONTRERAS", "s": "SUSANA MOSQUERA"}, {"p": "SUSANA PONCE", "s": "JUNIOR BUSTAMANTE"}], "n": "6", "name": "PARTIDO SOCIAL CRISTIANO"}, {"cands": [{"p": "ANGEL BAÑOS GAROFALO", "s": "GENESIS PAREDES"}, {"p": "ELOISA CALDERON", "s": "DENIS BELTRAN"}, {"p": "LUIS PORTILLA", "s": "DENIS GUERRERO"}, {"p": "VIVIANA BOHORQUEZ", "s": "JOFFRE MAGALLON"}], "n": "7", "name": "MOVIMIENTO ACCION DEMOCRATICA NACIONAL, ADN"}, {"cands": [{"p": "FREDDY ZAPATA", "s": "JOSELYN CALDERON"}, {"p": "JOICE QUIÑONEZ", "s": "JUAN JIMENEZ"}, {"p": "ELKIN MONTERO BAJAÑA", "s": "MARIA LOZANO"}, {"p": "ROSA LEON", "s": "ARIEL CARRERA"}], "n": "100", "name": "MOVIMIENTO CRECER"}], "cu": [{"cands": [{"p": "ALFONSO MURILLO RIPALDA", "s": "GUISELL CASTRO"}], "n": "1-91", "name": "UNIR"}, {"cands": [{"p": "LEODAN SALAS", "s": "ANAYELI PACHECO"}], "n": "3-2", "name": "LA FUERZA DEL PUEBLO"}, {"cands": [{"p": "EMILIA SUBIA", "s": "JONATHAN MIRANDA"}], "n": "6", "name": "PARTIDO SOCIAL CRISTIANO"}, {"cands": [{"p": "KETTY LEON", "s": "ERICK FLORES"}], "n": "7", "name": "MOVIMIENTO ACCION DEMOCRATICA NACIONAL, ADN"}, {"cands": [{"p": "KARLA SALAZAR", "s": "JUAN BURGOS"}], "n": "100", "name": "MOVIMIENTO CRECER"}], "jp": [{"cands": [{"p": "CRISTHIAN LARA GUERRERO", "s": "ROSA ROJAS"}, {"p": "ERIKA CHAMORRO BUSTOS", "s": "EDUARDO ECHEVERRIA"}, {"p": "NIXON CABRERA", "s": "DIANA QUINTANILLA"}, {"p": "MARJORIE JAEN BOHORQUEZ", "s": "MILTON VILLACRES"}, {"p": "JIMMY VERA SANCHEZ", "s": "NIURKA SARELA SANTILLAN"}], "n": "1-91", "name": "UNIR"}, {"cands": [{"p": "CARLOS UBE", "s": "KERLY LITARDO"}, {"p": "EORIS SANCHEZ", "s": "EDWIN UVE"}, {"p": "EDI PEREZ", "s": "DIANA DEL ROSARIO"}, {"p": "VIANCA UBE", "s": "KLEBER CABALLERO"}, {"p": "JOSE SUAREZ", "s": "LILIANA NAVARRETE"}], "n": "3-2", "name": "LA FUERZA DEL PUEBLO"}, {"cands": [{"p": "BETTY SOLIS", "s": "ANTHONY GUAPULEMA"}, {"p": "BRYAN BARAHONA", "s": "MERCEDES VARAS"}, {"p": "NORMA COELLO", "s": "MIGUEL DUMET"}, {"p": "CARLOS CAMPOAMOR", "s": "SHIRLEY JACOME"}, {"p": "OLGA CEDEÑO", "s": "ALDER NAVARRO"}], "n": "6", "name": "PARTIDO SOCIAL CRISTIANO"}, {"cands": [{"p": "MIRIAN AGUILAR", "s": "JHONNY ARMIJOS"}, {"p": "JONATHAN RAMIREZ", "s": "NARCISA MUÑOZ"}, {"p": "EVA ROSERO", "s": "DENNYS ARIAS"}, {"p": "JOSTIN ALDAZ", "s": "JAMILETH MONTERO"}, {"p": "MARILIN RAMIREZ", "s": "ANGELLO GAVILANES"}], "n": "7", "name": "MOVIMIENTO ACCION DEMOCRATICA NACIONAL, ADN"}, {"cands": [{"p": "RUBEN SUAREZ", "s": "WENDY ESPAÑA"}, {"p": "KASSANDRA PASOS LUNA", "s": "JONATHAN ROCHE"}, {"p": "LUIS TOAPANTA", "s": "GERALDINE AREVALO"}, {"p": "MONICA LUIZ", "s": "ALDAHIR CERVANTES"}, {"p": "LEYTON VILLEGAS", "s": "MERCY AVEROS"}], "n": "100", "name": "MOVIMIENTO CRECER"}]}, "nuestra": "1-91", "parroquiaJP": "Ricaurte", "recintos": [{"coord": "Viviana Estefanía Morán Salazar y Lucía Carmen Contreras Vásquez", "ele": 8400, "name": "Unidad Educativa 11 de Octubre", "parroquia": "Catarama", "pref": "CAT", "tel": "0990982193", "tipo": "Urbana"}, {"coord": "Allison Daniela Marín Mantuano", "ele": 2360, "name": "Escuela Abdón Calderón", "parroquia": "Catarama", "pref": "CAT", "tel": "0967266317", "tipo": "Urbana"}, {"coord": "Isidro Jacinto Álvarez Barbera, Wilmer Jhon López Meza y Cristopher Joao Chamorro Mera", "ele": 10500, "name": "Unidad Educativa Ricaurte", "parroquia": "Ricaurte", "pref": "RIC", "tel": "0990089272", "tipo": "Rural"}, {"coord": "Diego David Jiménez Jaén y Diana Mercedes Valarezo Justillo", "ele": 4584, "name": "Escuela Gabriel García Moreno", "parroquia": "Ricaurte", "pref": "RIC", "tel": "0969791831", "tipo": "Rural"}, {"coord": "Luis Alfonso Garcés Jácome", "ele": 577, "name": "Escuela Octavio Gerardo Icaza (San José de Pijullo)", "parroquia": "Ricaurte", "pref": "PIJ", "tel": "0978904225", "tipo": "Rural"}, {"coord": "José Augusto Cruz Moreira", "ele": 255, "name": "U.E. Antonio José de Sucre (Salampe)", "parroquia": "Ricaurte", "pref": "SAL", "tel": "0979959229", "tipo": "Rural"}, {"coord": "", "ele": 179, "name": "Escuela 6 de Octubre (La Hojita)", "parroquia": "Ricaurte", "pref": "HOJ", "tel": "", "tipo": "Rural"}, {"coord": "Luis Alfonso Garcés Jácome", "ele": 608, "name": "Unidad Educativa Potosí", "parroquia": "Ricaurte", "pref": "POT", "tel": "0978904225", "tipo": "Rural"}, {"coord": "Bertha Graciela Cabrera Macías", "ele": 344, "name": "Escuela Yaguachi (La Industria)", "parroquia": "Ricaurte", "pref": "IND", "tel": "0963892490", "tipo": "Rural"}], "seats": {"cr": 4, "cu": 1, "jp": 5}, "solo": false, "umbral": 0.01}, "juntas": {"CAT-13F": {"delegado": "Luz Mariela Suárez Santillán", "electores": 0, "num": 13, "recinto": "Escuela Abdón Calderón", "reserva": "", "sexo": "F", "tel": ""}, "CAT-15M": {"delegado": "Aydee Maricela Millingalli Meza", "electores": 0, "num": 15, "recinto": "Escuela Abdón Calderón", "reserva": "", "sexo": "M", "tel": "0991209739"}, "CAT-14F": {"delegado": "Micaela Rafaela Vargas Cerezo", "electores": 0, "num": 14, "recinto": "Escuela Abdón Calderón", "reserva": "", "sexo": "F", "tel": "0980772127"}, "RIC-3F": {"delegado": "Génesis Abigail Barrios Carbo", "electores": 0, "num": 3, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0992071790"}, "RIC-1F": {"delegado": "Bella Flor Álvarez Barvera", "electores": 0, "num": 1, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0969793947"}, "RIC-8F": {"delegado": "Evelyn Andreína Garcés Jácome", "electores": 0, "num": 8, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0979975310"}, "RIC-11F": {"delegado": "Jennifer Marisol Chileno Díaz", "electores": 0, "num": 11, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0993553136"}, "RIC-13F": {"delegado": "Zaida Blanca Pérez Peralta", "electores": 0, "num": 13, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0968275297"}, "RIC-1M": {"delegado": "Allison Arlin Vidal Villacís", "electores": 0, "num": 1, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0986718346"}, "RIC-15F": {"delegado": "Josstyn Israel Ponce Sarmiento", "electores": 0, "num": 15, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0986619329"}, "RIC-4M": {"delegado": "Isi Noemí Gonzabay Medina", "electores": 0, "num": 4, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0967478897"}, "RIC-15M": {"delegado": "Jemima Elizabeth Aguilera Medina", "electores": 0, "num": 15, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0969448320"}, "RIC-10F": {"delegado": "Michel Anais Caballero García", "electores": 0, "num": 10, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0988913899"}, "RIC-9F": {"delegado": "Kiomara Elizabeth Guerrero Pérez", "electores": 0, "num": 9, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0985009780"}, "RIC-2F": {"delegado": "Jessica Magaly Araujo Paredes", "electores": 0, "num": 2, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0967042652"}, "RIC-11M": {"delegado": "Shery Rosmery Vásquez Palacios", "electores": 0, "num": 11, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0968899565"}, "RIC-9M": {"delegado": "Tania Edith Justillo Pozo", "electores": 0, "num": 9, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0997007798"}, "RIC-18F": {"delegado": "Ani Micaela Suárez Castro", "electores": 0, "num": 18, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "F", "tel": "0983643280"}, "RIC-20F": {"delegado": "María Soledad Vélez Cedeño", "electores": 0, "num": 20, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "F", "tel": "0963981611"}, "RIC-18M": {"delegado": "Luis Alberto Santana Vera", "electores": 0, "num": 18, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "M", "tel": "0939391215"}, "RIC-22M": {"delegado": "Maikel Marcelo Villegas Cedeño", "electores": 0, "num": 22, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "M", "tel": "0994519936"}, "PIJ-1F": {"delegado": "Arleth Marilu Morales Rojas", "electores": 0, "num": 1, "recinto": "Escuela Octavio Gerardo Icaza (San José de Pijullo)", "reserva": "", "sexo": "F", "tel": "0939719767"}, "PIJ-1M": {"delegado": "Mercy Valentina Vásquez Palacios", "electores": 0, "num": 1, "recinto": "Escuela Octavio Gerardo Icaza (San José de Pijullo)", "reserva": "", "sexo": "M", "tel": "0939253660"}, "HOJ-1F": {"delegado": "Teodora Obdulia Carbo Moyano", "electores": 0, "num": 1, "recinto": "Escuela 6 de Octubre (La Hojita)", "reserva": "", "sexo": "F", "tel": "0993656220"}, "CAT-1M": {"delegado": "Miguel Ernesto Chichande León", "electores": 0, "num": 1, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0969891502"}, "CAT-7M": {"delegado": "Elvis José Guerrero Vera", "electores": 0, "num": 7, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0993115534"}, "CAT-11M": {"delegado": "Jonathan Alfredo Parra Arévalo", "electores": 0, "num": 11, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0969901897"}, "CAT-4F": {"delegado": "Evelyn Shirley Cevallos Menéndez", "electores": 0, "num": 4, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0968971210"}, "CAT-2M": {"delegado": "Maryuri Jazmín Contreras León", "electores": 0, "num": 2, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0999177822"}, "CAT-9M": {"delegado": "Valeria Denisse Moncada Bustamante", "electores": 0, "num": 9, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0939212662"}, "CAT-10M": {"delegado": "María José Macías León", "electores": 0, "num": 10, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0997532184"}, "CAT-6M": {"delegado": "Cecia Magdalena Almeida Castro", "electores": 0, "num": 6, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0939892585"}, "CAT-16M": {"delegado": "Ingrid Marlene Vargas Cerezo", "electores": 0, "num": 16, "recinto": "Escuela Abdón Calderón", "reserva": "", "sexo": "M", "tel": "0985194347"}, "CAT-5M": {"delegado": "Gabriela Stefany Dicao Limones", "electores": 0, "num": 5, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0994914424"}, "CAT-12M": {"delegado": "Angela María García Fajardo", "electores": 0, "num": 12, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0959265056"}, "CAT-9F": {"delegado": "Leslye Jacqueline Mesa Chumpi", "electores": 0, "num": 9, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0967282278"}, "CAT-12F": {"delegado": "Jenny Cecilia Cedeño García", "electores": 0, "num": 12, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0994006143"}, "CAT-1F": {"delegado": "José Vicente Olvera Alburqueque", "electores": 0, "num": 1, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0960912775"}, "CAT-15F": {"delegado": "Jael María Zambrano Murillo", "electores": 0, "num": 15, "recinto": "Escuela Abdón Calderón", "reserva": "", "sexo": "F", "tel": "0980561388"}, "RIC-5F": {"delegado": "Tania Rosmery García Bajaña", "electores": 0, "num": 5, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0994277577"}, "RIC-2M": {"delegado": "Elena Ely Cerezo García", "electores": 0, "num": 2, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0986529937"}, "RIC-12F": {"delegado": "Yadira Janeth Méndez David", "electores": 0, "num": 12, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0986734744"}, "RIC-20M": {"delegado": "Emely Kristel Sisa Meza", "electores": 0, "num": 20, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "M", "tel": "0967708940"}, "SAL-1M": {"delegado": "Carlos Hugo Macías Borja", "electores": 0, "num": 1, "recinto": "U.E. Antonio José de Sucre (Salampe)", "reserva": "", "sexo": "M", "tel": "0969526964"}, "SAL-1F": {"delegado": "Sandi Milena Cruz Cabrera", "electores": 0, "num": 1, "recinto": "U.E. Antonio José de Sucre (Salampe)", "reserva": "", "sexo": "F", "tel": "0984476756"}, "POT-1F": {"delegado": "Holger Alexander Escobar Chávez", "electores": 0, "num": 1, "recinto": "Unidad Educativa Potosí", "reserva": "", "sexo": "F", "tel": "0993630050"}, "POT-1M": {"delegado": "Davidson Josue Giler Peralta", "electores": 0, "num": 1, "recinto": "Unidad Educativa Potosí", "reserva": "", "sexo": "M", "tel": "0994797322"}, "IND-1F": {"delegado": "Mabel Alejandra Quiroz García", "electores": 0, "num": 1, "recinto": "Escuela Yaguachi (La Industria)", "reserva": "", "sexo": "F", "tel": "0998462569"}, "IND-1M": {"delegado": "Jeová Abel Quiroz Rodríguez", "electores": 0, "num": 1, "recinto": "Escuela Yaguachi (La Industria)", "reserva": "", "sexo": "M", "tel": "0987846278"}, "HOJ-1M": {"delegado": "Miriam Yessenia Pisco Bajaña", "electores": 0, "num": 1, "recinto": "Escuela 6 de Octubre (La Hojita)", "reserva": "", "sexo": "M", "tel": "0969688736"}, "RIC-4F": {"delegado": "María Encarnación Barahona Vega", "electores": 0, "num": 4, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0981740192"}, "RIC-7F": {"delegado": "Janny Beatriz Navarrete Albuquerque", "electores": 0, "num": 7, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0989557524"}, "RIC-14F": {"delegado": "José Alfredo Aguilera Echeverria", "electores": 0, "num": 14, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0985751969"}, "RIC-6F": {"delegado": "Fanny Johanna Chica Pincay", "electores": 0, "num": 6, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "F", "tel": "0939784124"}, "CAT-13M": {"delegado": "Joselyn Celine Villafuerte Pluas", "electores": 0, "num": 13, "recinto": "Escuela Abdón Calderón", "reserva": "", "sexo": "M", "tel": "0988607276"}, "CAT-3F": {"delegado": "Esther Yulexy Álvarez Barahona", "electores": 0, "num": 3, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0997576096"}, "RIC-8M": {"delegado": "Gisella Patricia Alonzo Meza", "electores": 0, "num": 8, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0968173407"}, "RIC-12M": {"delegado": "Joselin Domenica Meza Velasco", "electores": 0, "num": 12, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0961566165"}, "RIC-13M": {"delegado": "Dolmaryan Alejandra Piguave Moreira", "electores": 0, "num": 13, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0992244152"}, "RIC-14M": {"delegado": "Carlos Arturo Guamán Guillín", "electores": 0, "num": 14, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0967114903"}, "CAT-5F": {"delegado": "Johanna Jazmín Barco Bajaña", "electores": 0, "num": 5, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0980515616"}, "CAT-6F": {"delegado": "Ruth Olivia Moncada Bustamante", "electores": 0, "num": 6, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0997062771"}, "RIC-16F": {"delegado": "Kerly Elizabeth Rosado Montoya", "electores": 0, "num": 16, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "F", "tel": "0962310556"}, "CAT-7F": {"delegado": "Mery Klaer Campozano Moreira", "electores": 0, "num": 7, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0969358201"}, "CAT-8F": {"delegado": "Carla Michelle Chica Álava", "electores": 0, "num": 8, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0990409648"}, "CAT-11F": {"delegado": "Ana Vela León", "electores": 0, "num": 11, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0993429340"}, "CAT-10F": {"delegado": "Diana Lisbeth Guerrero Ramos", "electores": 0, "num": 10, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0980811687"}, "CAT-3M": {"delegado": "Martha Benilda Arellano Alvarado", "electores": 0, "num": 3, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0990274121"}, "CAT-4M": {"delegado": "Nelly Gabriela Arellano Alvarado", "electores": 0, "num": 4, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0959261443"}, "CAT-14M": {"delegado": "Jordan Josué Gamarra Jaen", "electores": 0, "num": 14, "recinto": "Escuela Abdón Calderón", "reserva": "", "sexo": "M", "tel": "0980371393"}, "RIC-21F": {"delegado": "Diana Lissette Sánchez Vara", "electores": 0, "num": 21, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "F", "tel": "0968053705"}, "RIC-22F": {"delegado": "Sonia Aveiga Alcívar", "electores": 0, "num": 22, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "F", "tel": "0969672837"}, "RIC-16M": {"delegado": "Ana María Moreira Arroyo", "electores": 0, "num": 16, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "M", "tel": "0983954173"}, "RIC-10M": {"delegado": "Katherine Rocío Bayas Coppo", "electores": 0, "num": 10, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0967667120"}, "RIC-19M": {"delegado": "Anasario Inocente Medina Chica", "electores": 0, "num": 19, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "M", "tel": "0969803123"}, "RIC-17M": {"delegado": "Adriana Priscila Moyano Bajaña", "electores": 0, "num": 17, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "M", "tel": "0994374362"}, "RIC-21M": {"delegado": "Weisterh Bolívar Velasco Gómez", "electores": 0, "num": 21, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "M", "tel": "0992424828"}, "CAT-8M": {"delegado": "Guillermo Antonio Carriel Murillo", "electores": 0, "num": 8, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "M", "tel": "0993640687"}, "RIC-6M": {"delegado": "Gladys Julexy Paredes Santana", "electores": 0, "num": 6, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0968943156"}, "RIC-19F": {"delegado": "Carmen Emperatriz Zambrano Rodriguez", "electores": 0, "num": 19, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "F", "tel": "0969481634"}, "RIC-7M": {"delegado": "Loidys Alexandra Meza Velasco", "electores": 0, "num": 7, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0991223237"}, "RIC-3M": {"delegado": "Gabriela Alfonsina Gavica Salvatierra", "electores": 0, "num": 3, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0991187870"}, "RIC-5M": {"delegado": "Tania Maribel Cedeño Montoya", "electores": 0, "num": 5, "recinto": "Unidad Educativa Ricaurte", "reserva": "", "sexo": "M", "tel": "0969291186"}, "CAT-2F": {"delegado": "Kerly Mariuxi Contreras León", "electores": 0, "num": 2, "recinto": "Unidad Educativa 11 de Octubre", "reserva": "", "sexo": "F", "tel": "0997279497"}, "RIC-17F": {"delegado": "Karla Elizabeth Caballero García", "electores": 0, "num": 17, "recinto": "Escuela Gabriel García Moreno", "reserva": "", "sexo": "F", "tel": "0979458267"}}};
+let OLD_LOCAL={};
+function oldLocalPend(){ return Object.entries(OLD_LOCAL).filter(([id,a])=>a&&a.dig&&!SERVER_ACTAS[id]&&!PEND[id]); }
+
+async function subirLocales(){
+  let imported=0;
+  for(const [id,a] of oldLocalPend()){
+    if(PEND[id]) continue;
+    await saveActa(id,{...a,by:S.uid,at:new Date().toISOString(),base:""});
+    imported++;
+  }
+  toast(imported+" acta(s) añadida(s) a la cola de sincronización."); renderAll();
+}
+async function seedDatabase(){
+  const added=await db.runTransaction(async tx=>{
+    const config=db.doc("config/main");
+    if((await tx.get(config)).exists) return false;
+    const entries=Object.entries(SEED.juntas);
+    const refs=entries.map(([id])=>db.collection("juntas").doc(id));
+    const existing=await Promise.all(refs.map(ref=>tx.get(ref)));
+    tx.set(config,Object.assign(defaultConfig(),SEED.cfg));
+    entries.forEach(([,junta],i)=>{ if(!existing[i].exists) tx.set(refs[i],junta); });
+    return true;
+  });
+  toast(added?"Datos iniciales cargados.":"La base ya está configurada.");
+}
+async function start(){
+  try{ OLD_LOCAL=JSON.parse(localStorage.getItem(LSKEY)||"{}").actas||{}; }catch(e){}
+  if(!window.FIREBASE_CONFIG?.projectId){
+    if(!SEED){ S.mode="error"; renderAll(); return; }
+    S.mode="local"; S.canWrite=true; S.canAdmin=true;
+    S.cfg=Object.assign(defaultConfig(),SEED.cfg); S.juntas=structuredClone(SEED.juntas);
+    try{
+      const raw=localStorage.getItem(LSKEY);
+      if(raw){ const o=JSON.parse(raw); S.cfg=Object.assign(defaultConfig(),o.cfg||{}); S.juntas=o.juntas||{}; S.actas=o.actas||{}; }
+    }catch(e){}
+    renderAll(); return;
+  }
+  try{
+    firebase.initializeApp(window.FIREBASE_CONFIG);
+    db=firebase.firestore(); auth=firebase.auth();
+    auth.onAuthStateChanged(account=>{
+      stopSession(); saved=null;
+      Object.assign(S,{mode:account?"nodb":"login",uid:account?.uid||null,canWrite:false,canAdmin:false,readOnly:false,stale:true,unseeded:false,cfgDirty:false,cfg:defaultConfig(),juntas:{},actas:{}});
+      PEND={}; SERVER_ACTAS={}; diskOK=true;
+      if(!account){ renderAll(); return; }
+      OKEY="control-electoral-urdaneta-pendientes:"+window.FIREBASE_CONFIG.projectId+":"+account.uid;
+      try{ PEND=JSON.parse(localStorage.getItem(OKEY)||"{}")||{}; }catch(e){}
+      let stopData=()=>{};
+      const stopRole=db.doc("usuarios/"+account.uid).onSnapshot(doc=>{
+        const role=doc.data()?.rol;
+        const allowed=["administrador","digitador","lector"].includes(role);
+        S.readOnly=false;
+        S.canAdmin=role==="administrador";
+        S.canWrite=S.canAdmin || role==="digitador";
+        if(!allowed){
+          stopData(); S.mode="nodb"; S.cfg=defaultConfig(); S.juntas={}; S.actas={};
+        }else if(S.mode!=="db"){
+          S.mode="db"; S.stale=true; stopData=subscribe();
+        }
+        renderAll();
+      },()=>{ stopData(); S.mode="nodb"; S.canWrite=false; S.canAdmin=false; S.cfg=defaultConfig(); S.juntas={}; S.actas={}; renderAll(); });
+      stopSession=()=>{ stopRole(); stopData(); };
+      renderAll();
+    });
+  }catch(e){ S.mode="error"; renderAll(); }
+}
+function subscribe(){
+  const ready=new Set();
+  const options={includeMetadataChanges:true};
+  const done=(name,snap)=>{
+    if(!snap.metadata.fromCache) ready.add(name);
+    S.stale=ready.size<3;
+  };
+  const err=e=>{ S.stale=true; if(e.code==="permission-denied") S.readOnly=true; renderAll(); };
+  return [
+    db.doc("config/main").onSnapshot(options,snap=>{
+      done("config",snap);
+      S.unseeded=!snap.metadata.fromCache && !snap.exists;
+      S.cfg=Object.assign(defaultConfig(),snap.data()||{});
+      renderAll();
+    },err),
+    db.collection("juntas").onSnapshot(options,snap=>{
+      done("juntas",snap);
+      S.juntas=Object.fromEntries(snap.docs.map(doc=>[doc.id,doc.data()]));
+      renderAll();
+    },err),
+    db.collection("actas").onSnapshot(options,snap=>{
+      done("actas",snap);
+      SERVER_ACTAS=Object.fromEntries(snap.docs.map(doc=>[doc.id,doc.data()]));
+      mergeActas(); renderAll();
+      if(!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) void flushPend(false);
+    },err)
+  ].reduce((stop,unsubscribe)=>()=>{ stop(); unsubscribe(); },()=>{});
+}
+function nameOf(id){
+  return !id?"":id===S.uid?"Usted":"Digitador";
+}
+
+// ------------------------------------------------------------------ demo
+function demoData(){
+  let seed=29112026; const rnd=()=>{ seed|=0; seed=seed+0x6D2B79F5|0; let t=Math.imul(seed^seed>>>15,1|seed); t=t+Math.imul(t^t>>>7,61|t)^t; return ((t^t>>>14)>>>0)/4294967296; };
+  const cfg=defaultConfig();
+  cfg.listas={
+    alc:[{n:"1-91",name:"Organización A (ejemplo)",cands:[{p:"Candidato A (ejemplo)",s:""}]},{n:"5",name:"Organización B (ejemplo)",cands:[{p:"Candidata B (ejemplo)",s:""}]},{n:"8",name:"Organización C (ejemplo)",cands:[{p:"Candidato C (ejemplo)",s:""}]},{n:"12",name:"Organización D (ejemplo)",cands:[{p:"Candidata D (ejemplo)",s:""}]}],
+    cu:[{n:"1-91",name:"Organización A (ejemplo)"},{n:"5",name:"Organización B (ejemplo)"},{n:"8",name:"Organización C (ejemplo)"},{n:"12",name:"Organización D (ejemplo)"}],
+    cr:[{n:"1-91",name:"Organización A (ejemplo)"},{n:"5",name:"Organización B (ejemplo)"},{n:"8",name:"Organización C (ejemplo)"}],
+    jp:[{n:"1-91",name:"Organización A (ejemplo)"},{n:"5",name:"Organización B (ejemplo)"},{n:"8",name:"Organización C (ejemplo)"}]};
+  ["cu","cr","jp"].forEach(k=>cfg.listas[k].forEach(l=>{ l.cands=[1,2,3,4,5].map(i=>({p:"Candidato "+i+" de "+l.n+" (ejemplo)",s:""})); }));
+  cfg.recintos=[
+    {name:"Unidad Educativa Catarama (ejemplo)",parroquia:"Catarama",tipo:"Urbana",coord:"Coordinador 1",tel:"0990000001"},
+    {name:"Escuela Fiscal Mixta (ejemplo)",parroquia:"Catarama",tipo:"Urbana",coord:"Coordinador 2",tel:"0990000002"},
+    {name:"Escuela de Ricaurte (ejemplo)",parroquia:"Ricaurte",tipo:"Rural",coord:"Coordinador 3",tel:"0990000003"}];
+  cfg.parroquiaJP="Ricaurte";
+  const juntas={}, actas={}; let num=1;
+  cfg.recintos.forEach((r,ri)=>{ for(let k=0;k<4;k++){ const sexo=k%2?"M":"F"; const n=num+Math.floor(k/2);
+      const code=codeOf(n,sexo); juntas[code]={num:n,sexo,recinto:r.name,electores:300+Math.floor(rnd()*60),delegado:"Delegado "+code,tel:"",reserva:""}; }
+    num+=2; });
+  const bias={"1-91":1.25,"5":1.0,"8":0.6,"12":0.25};
+  Object.keys(juntas).forEach((code,i)=>{
+    const ji={...juntas[code],...recByNameIn(cfg,juntas[code].recinto)};
+    DIGS.forEach(d=>{
+      if(d.tipo && ji.tipo!==d.tipo) return;
+      if(rnd()<0.22) return;
+      const suf=Math.round(ji.electores*(0.72+rnd()*0.15));
+      const bl=Math.round(suf*(0.02+rnd()*0.03)), nu=Math.round(suf*(0.05+rnd()*0.04));
+      let rest=suf-bl-nu; const L=cfg.listas[d.k]; const w=L.map(l=>(bias[l.n]||0.5)*(0.6+rnd()*0.8)); const tw=w.reduce((a,b)=>a+b,0);
+      const votos={}; L.forEach((l,ix)=>{ votos[l.n]= ix===L.length-1? rest : Math.round((suf-bl-nu)*w[ix]/tw); rest-= ix===L.length-1?0:votos[l.n]; });
+      const a={dig:d.k,code,suf,bl,nu,votos,firmas:"Sí",obs:"",by:"demo",at:new Date(2026,10,29,17,10+Math.floor(rnd()*120)).toISOString()};
+      if(i===2 && d.k==="alc"){ a.suf+=12; a.obs="Ejemplo de acta que no cuadra"; }
+      if(i===7 && d.k==="alc"){ a.firmas="No"; }
+      actas[actaId(d.k,code)]=a;
+    });
+  });
+  return {cfg,juntas,actas};
+}
+function recByNameIn(cfg,name){ const r=cfg.recintos.find(x=>x.name===name)||{}; return {parroquia:r.parroquia||"",tipo:r.tipo||""}; }
+let saved=null;
+function enterDemo(){ if(S.mode==="db" || auth) return; saved={mode:S.mode,cfg:S.cfg,juntas:S.juntas,actas:S.actas}; const d=demoData(); S.mode="demo"; S.cfg=d.cfg; S.juntas=d.juntas; S.actas=d.actas; renderAll(); }
+function exitDemo(){ if(saved){ S.mode=saved.mode; S.cfg=saved.cfg; S.juntas=saved.juntas; S.actas=saved.actas; saved=null; }
+  if(S.mode==="db"){ mergeActas(); }
+  renderAll(); }
+
+// ------------------------------------------------------------------ render general
+function renderChips(){
+  const c=[];
+  if(S.mode==="db") c.push(!ONLINE?`<span class="chip bad">Sin conexión</span>`:S.stale?`<span class="chip warn">Sin confirmar conexión</span>`:`<span class="chip ok">Compartido en línea</span>`);
+  if(S.mode==="db" && nPend()) c.push(`<span class="chip warn">${fmt(nPend())} por enviar</span>`);
+  if(S.mode==="local") c.push(`<span class="chip warn">Solo este navegador</span>`);
+  if(S.mode==="nodb") c.push(`<span class="chip bad">Sin acceso a los resultados</span>`);
+  if(S.mode==="demo") c.push(`<span class="chip acc">Datos de ejemplo</span>`);
+  if(S.mode==="loading") c.push(`<span class="chip">Conectando…</span>`);
+  if(S.readOnly || !S.canWrite) c.push(`<span class="chip">Solo lectura</span>`);
+  else if(S.canAdmin) c.push(`<span class="chip">Administrador</span>`);
+  else c.push(`<span class="chip">Digitador</span>`);
+  const tot=Object.values(S.actas).length;
+  c.push(`<span class="chip">${fmt(tot)} actas</span>`);
+  $("#statusChips").innerHTML=c.join("")+(auth?.currentUser?'<button type="button" id="signOut" class="small">Cerrar sesión</button>':"");
+  const logout=$("#signOut");
+  if(logout) logout.onclick=()=>auth.signOut().catch(handleWriteError);
+  $("#hdrCanton").textContent=S.cfg.canton||"Urdaneta";
+}
+function renderAll(){ renderChips(); renderView(true); }
+function canWrite(){ return S.mode==="demo"||(!S.readOnly && S.canWrite); }
+function canAdmin(){ return S.mode==="demo"||(canWrite() && S.canAdmin); }
+
+function renderView(soft){
+  const v=S.view;
+  document.querySelectorAll("#tabs a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));
+  const m=$("#main");
+  const nJ=Object.keys(S.juntas).map(juntaInfo).filter(ji=>applies(S.entry.dig,ji)).length;
+  if(soft && m.dataset.mode===S.mode && m.dataset.write===String(canWrite()) && v==="ingresar" && m.dataset.v==="ingresar" && $("#fJunta") && $("#fJunta").options.length-1===nJ){ const pb=$("#pendHost"); if(pb){ pb.innerHTML=pendBanner(); bindPend(); } refreshEntryMeta(); return; }
+  if(soft && m.dataset.mode===S.mode && m.dataset.write===String(canWrite()) && v==="config" && S.cfgDirty){ return; }
+  let top="";
+
+  m.dataset.mode=S.mode;
+  m.dataset.write=String(canWrite());
+  if(["login","nodb","loading","error"].includes(S.mode)){
+    m.dataset.v="";
+    m.innerHTML=S.mode==="login"?
+      `<form class="card" id="loginForm">
+        <h2>Iniciar sesión</h2>
+        <label class="f">Correo
+          <input name="email" type="email" autocomplete="username" required>
+        </label>
+        <label class="f">Contraseña
+          <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <div class="login-actions">
+          <button class="primary" type="submit">Entrar</button>
+          <button type="button" id="resetPassword">Configurar o recuperar contraseña</button>
+        </div>
+      </form>`:
+      '<div class="banner warn">'+({nodb:"La cuenta requiere un rol habilitado en Firebase.",loading:"Conectando…",error:"Firebase no se pudo iniciar. Revise la configuración y recargue."}[S.mode])+'</div>';
+    const form=$("#loginForm");
+    if(form) form.onsubmit=async e=>{
+      e.preventDefault();
+      const button=form.querySelector("button");
+      button.disabled=true;
+      try{ await auth.signInWithEmailAndPassword(form.elements.email.value.trim(),form.elements.password.value); }
+      catch(e){ toast("No se pudo iniciar sesión. Revise sus credenciales y la conexión."); }
+      finally{ button.disabled=false; }
+    };
+    const reset=$("#resetPassword");
+    if(reset) reset.onclick=async ()=>{
+      const email=form.elements.email;
+      if(!email.reportValidity()) return;
+      reset.disabled=true;
+      try{
+        await auth.sendPasswordResetEmail(email.value.trim());
+        toast("Revise la bandeja de entrada para configurar su contraseña.");
+      }catch(e){
+        toast("No se pudo solicitar el enlace. Revise el correo y la conexión.");
+      }finally{ reset.disabled=false; }
+    };
+    return;
+  }
+  if(SEED && S.mode==="db" && S.unseeded && canAdmin()) top+='<div class="banner warn"><span>La base aún no tiene configuración.</span><button id="seedDb">Cargar datos de Urdaneta</button></div>';
+  if(S.mode==="db" && canWrite() && !S.stale && oldLocalPend().length) top+=`<div class="banner warn"><span>Este equipo tiene ${oldLocalPend().length} actas que se guardaron solo aquí y nadie más las ve.</span><button class="small" id="subirLocal">Subir a la base compartida</button></div>`;
+  if(S.mode==="local") top+=`<div class="banner warn"><span>No hay conexión con la base compartida: lo que ingrese se guarda solo en este navegador y otros digitadores no lo verán.</span></div>`;
+  if(S.mode==="demo") top+=`<div class="banner acc"><span>Está viendo datos de ejemplo inventados. Nada de esto se guarda.</span><button class="small" id="exitDemo">Salir del ejemplo</button></div>`;
+  if(v!=="ingresar") top+=pendBanner();
+  if(S.mode==="db" && S.stale && ONLINE) top+=`<div class="banner warn"><span>Todavía no se confirma la conexión con la base compartida; los datos en pantalla pueden estar desactualizados.</span></div>`;
+  if(v==="ingresar"){ m.innerHTML=top+`<div id="pendHost" style="display:contents">${pendBanner()}</div>`+viewIngresar(); bindIngresar(); }
+  else { m.innerHTML = top + ({resumen:viewResumen,graficos:viewGraficos,actas:viewActas,recintos:viewRecintos,juntas:viewJuntas,config:viewConfig}[v])();
+    ({resumen:bindResumen,graficos:bindGraficos,actas:bindActas,recintos:()=>{},juntas:bindJuntas,config:bindConfig}[v])(); }
+  m.dataset.v=v;
+  const seed=$("#seedDb");
+  if(seed) seed.onclick=async()=>{
+    seed.disabled=true;
+    try{ await seedDatabase(); }catch(e){ handleWriteError(e); }
+    finally{ seed.disabled=false; }
+  };
+  const ex=$("#exitDemo"); if(ex) ex.onclick=exitDemo;
+  bindPend();
+  const sl=$("#subirLocal"); if(sl) sl.onclick=subirLocales;
+}
+
+// ------------------------------------------------------------------ Resumen
+function viewResumen(){
+  const nJ=Object.keys(S.juntas).length, nR=(S.cfg.recintos||[]).length;
+  let h="";
+  if(!nJ||!nR){
+    h+=`<section class="card"><h2>Preparar el control electoral</h2><p class="hint">Antes del día de elecciones el administrador deja cargado lo siguiente. Después, los digitadores solo usan la pestaña Ingresar acta.</p>
+    <div class="steps">
+      <div class="step"><b>1. Configuración</b>Listas de cada dignidad en el orden de la papeleta, escaños a repartir y recintos con su parroquia. ${nR?`<span class="pill ok">${nR} recintos</span>`:`<span class="pill none">pendiente</span>`}</div>
+      <div class="step"><b>2. Juntas y delegados</b>Las JRV de cada recinto con sus electores y delegados. Se pueden pegar todas de una vez desde Excel. ${nJ?`<span class="pill ok">${nJ} juntas</span>`:`<span class="pill none">pendiente</span>`}</div>
+      <div class="step"><b>3. Compartir</b>Comparta esta página con los digitadores como Colaboradores: así ingresan actas pero no cambian la configuración.</div>
+    </div>
+    <div class="rowflex" style="margin-top:12px">${canAdmin()&&S.mode!=="demo"?`<a class="btn" href="#config">Ir a Configuración</a>`:""}${S.mode!=="demo"?`<button id="demoBtn">Ver cómo funciona con datos de ejemplo</button>`:""}</div></section>`;
+  }
+  // alertas
+  const bad=[]; Object.entries(S.actas).forEach(([id,a])=>{ const e=evalActa(a); if(e.est!=="OK") bad.push({id,a,e}); });
+  const allExp = DIGS.reduce((s,d)=>s+scopeJuntas(d.k, d.k==="jp"?jpParr():"").length,0);
+  const allIng = DIGS.reduce((s,d)=>s+results(d.k, d.k==="jp"?jpParr():"").ing,0);
+  h+=`<section class="card"><div class="spread"><div><h2>Avance general</h2><div class="hint">${fmt(allIng)} de ${fmt(allExp)} actas esperadas en las cuatro dignidades${S.cfg.solo?" · el resultado excluye actas inconsistentes":" · el resultado incluye todas las actas ingresadas"}</div></div><div class="big">${pct(allIng,allExp)}</div></div>
+  <div class="prog" style="margin-top:10px" role="progressbar" aria-valuenow="${allExp?Math.round(100*allIng/allExp):0}" aria-valuemin="0" aria-valuemax="100"><i style="width:${allExp?Math.min(100,100*allIng/allExp):0}%"></i></div>
+  ${bad.length?`<details style="margin-top:12px"${bad.length<=8?" open":""}><summary><b>${bad.length} actas con alerta</b> <span class="hint">(revisar contra el acta física; las inconsistentes son candidatas a reclamo)</span></summary><ul class="alerts">${bad.sort((x,y)=>sortCodes(x.a.code,y.a.code)).map(b=>`<li><span class="pill ${estClass(b.e.est)}">${esc(b.e.est)}</span> Junta <b>${esc(b.a.code)}</b> · ${esc(DIG[b.a.dig].name)} · ${esc(b.e.ji?b.e.ji.recinto:"")}${b.e.dif?` · diferencia ${fmt(b.e.dif)}`:""}${b.a.firmas==="No"?" · sin firmas":""} <a href="#ingresar" data-edit="${esc(b.id)}">Revisar</a></li>`).join("")}</ul></details>`:""}
+  </section>`;
+  h+=`<div class="grid2">`+DIGS.map(d=>digCard(d)).join("")+`</div>`;
+  return h;
+}
+function digCard(d){
+  const parr = d.k==="jp"?jpParr():"";
+  const R=results(d.k,parr);
+  const seats = d.seats? Number(S.cfg.seats[d.seats]||0):0;
+  const dh = d.seats? dhondt(R.L,R.votes,seats):null;
+  const maxV=Math.max(1,...R.L.map(l=>R.votes[l.n]));
+  const ranked=[...R.L].sort((a,b)=>R.votes[b.n]-R.votes[a.n]);
+  const parrSel = d.k==="jp" && ruralParroquias().length>1 ? `<select id="jpParrSel" aria-label="Parroquia">${ruralParroquias().map(p=>`<option${p===parr?" selected":""}>${esc(p)}</option>`).join("")}</select>`:"";
+  let h=`<section class="card"><div class="spread"><div><h2>${esc(d.name)}${d.k==="jp"&&parr?` <span class="hint">· ${esc(parr)}</span>`:""}</h2>
+  <div class="hint">${fmt(R.ing)} de ${fmt(R.expected)} actas · ${pct(R.ing,R.expected)}${d.seats?` · ${seats} ${d.k==="jp"?"vocales":"escaños"}`:""}</div></div>${parrSel}</div>
+  <div class="prog" style="margin-top:8px"><i style="width:${R.expected?Math.min(100,100*R.ing/R.expected):0}%"></i></div>
+  <div class="rowflex" style="margin-top:8px"><span class="pill ok">${R.ok} OK</span><span class="pill bad">${R.bad} inconsistentes</span>${R.oth?`<span class="pill warn">${R.oth} otras alertas</span>`:""}</div>
+  <div class="kpis"><div class="kpi"><div class="v">${fmt(R.suf)}</div><div class="l">Sufragantes</div></div><div class="kpi"><div class="v">${fmt(R.valid)}</div><div class="l">Votos válidos</div></div><div class="kpi"><div class="v">${pct(R.bl,R.suf)}</div><div class="l">Blancos (${fmt(R.bl)})</div></div><div class="kpi"><div class="v">${pct(R.nu,R.suf)}</div><div class="l">Nulos (${fmt(R.nu)})</div></div></div>`;
+  if(!R.L.length) return h+`<div class="empty">Configure las listas de esta dignidad.</div></section>`;
+  h+=`<div class="bars">`+ranked.map(l=>{ const v=R.votes[l.n];
+    return `<div class="bar${isOurs(l.n)?" ours":""}"><div class="name" title="${esc(listLabel(l,d.k)+(l.name?" ("+l.name+")":""))}"><b>${esc(l.n)}</b>${esc(headName(d.k,l))}</div><div class="track"><i style="width:${100*v/maxV}%"></i></div><div class="val">${fmt(v)}<small>${pct(v,R.valid)}</small>${dh?`<span class="seat${dh.alloc[l.n]?"":" zero"}" title="Escaños por D'Hondt">${dh.alloc[l.n]}</span>`:""}</div></div>`; }).join("")+`</div>`;
+  if(d.k==="alc" && R.valid){
+    const w=ranked[0], s2=ranked[1]; const gap=R.votes[w.n]-(s2?R.votes[s2.n]:0);
+    h+=`<div class="winner"><div><div class="hint">Va ganando (provisional)</div><b>${esc(headName("alc",w)||listLabel(w))}</b><div class="hint">Lista ${esc(w.n)}${w.name?" · "+esc(w.name):""}</div></div><div style="text-align:right"><div class="hint">Ventaja sobre el segundo</div><b class="num">${fmt(gap)} votos</b></div></div>`;
+  }
+  if(dh){
+    const ourL=R.L.find(l=>isOurs(l.n)); const ours=ourL?(dh.alloc[ourL.n]||0):0;
+    let gapTxt="";
+    if(ourL && R.valid && ours<seats && ours<Math.max(1,cands(ourL).length||seats)){
+      const need=Math.max(1,Math.floor(dh.lastQ*(ours+1))-(R.votes[ourL.n]||0)+1);
+      gapTxt=` Para ganar un escaño más le faltan unos <b>${fmt(need)}</b> votos.`;
+    }
+    const elected=ranked.filter(l=>dh.alloc[l.n]>0).map(l=>{ const c=cands(l).slice(0,dh.alloc[l.n]).map(x=>x.p); return `<li${isOurs(l.n)?' style="color:var(--accent);font-weight:700"':""}><b>${esc(l.n)}</b> ${c.length?esc(c.join(", ")):esc(l.name||"")}</li>`; }).join("");
+    h+=`<p class="hint" style="margin:10px 0 0">Reparto D'Hondt sobre los votos contados: la Lista ${esc(S.cfg.nuestra)} obtendría <b>${ours}</b> de ${seats}.${gapTxt}${dh.tie?` <span class="pill bad">Empate en el último cociente: revisar</span>`:""}</p>`;
+    if(elected) h+=`<div style="margin-top:8px"><div class="hint">Saldrían electos (provisional, en el orden de la lista):</div><ul style="margin:4px 0 0;padding-left:18px">${elected}</ul></div>`;
+  }
+  return h+`</section>`;
+}
+function bindResumen(){
+  const b=$("#demoBtn"); if(b && auth) b.hidden=true; else if(b) b.onclick=enterDemo;
+  const s=$("#jpParrSel"); if(s) s.onchange=()=>{S.jpParr=s.value; renderView(false);};
+  document.querySelectorAll("[data-edit]").forEach(a=>a.onclick=e=>{ const a2=S.actas[a.dataset.edit]; if(a2){ S.entry={dig:a2.dig,code:a2.code}; } });
+}
+
+// ------------------------------------------------------------------ Gráficos
+function tipAttr(t){ return ` data-tip="${esc(t)}" tabindex="0"`; }
+function trunc(t,n){ t=String(t||""); return t.length>n? t.slice(0,n-1)+"…" : t; }
+// barras horizontales: items {label, value, ours, tip, valTxt}; max opcional
+function hbars(items, opt){
+  opt=opt||{}; const W=520, LW=opt.labelW||150, RW=opt.valW||110, RH=30, BH=16;
+  const max=opt.max!=null?opt.max:Math.max(1,...items.map(i=>i.value));
+  const pw=W-LW-RW, H=items.length*RH+6;
+  let g=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(opt.aria||"Gráfico de barras")}">`;
+  [0,.5,1].forEach(f=>{ const x=LW+pw*f; g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-6}" stroke="var(--grid)" stroke-width="1"/>`; });
+  items.forEach((it,i)=>{
+    const y=i*RH+4, w=Math.max(it.value>0?3:0, pw*it.value/max);
+    g+=`<text x="0" y="${y+BH-3}" ${it.ours?'style="font-weight:700;fill:var(--accent)"':""}>${esc(trunc(it.label,20))}</text>`;
+    g+=`<rect x="${LW}" y="${y}" width="${pw}" height="${BH}" fill="transparent"${tipAttr(it.tip||it.label)}/>`;
+    g+=`<rect x="${LW}" y="${y}" width="${w}" height="${BH}" rx="4" style="fill:${it.ours?"var(--accent)":"var(--other)"}"${tipAttr(it.tip||it.label)}/>`;
+    g+=`<text class="val" x="${LW+w+8}" y="${y+BH-3}">${esc(it.valTxt!=null?it.valTxt:fmt(it.value))}</text>`;
+  });
+  return g+`</svg>`;
+}
+function tableHtml(head, rows){
+  return `<details class="tbl"><summary>Ver como tabla</summary><div class="tablewrap" style="margin-top:6px"><table><thead><tr>${head.map((h,i)=>`<th${i?' class="n"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':""}>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`;
+}
+function viewGraficos(){
+  const dk=S.gDig||"alc", d=DIG[dk];
+  const parr= dk==="jp"?jpParr():"";
+  const R=results(dk,parr);
+  const ranked=[...R.L].sort((a,b)=>R.votes[b.n]-R.votes[a.n]);
+  let h=`<section class="card"><div class="spread"><div><h2>Gráficos</h2><div class="hint">Se actualizan solos con cada acta ingresada${S.cfg.solo?" (solo actas OK)":""}. Pase el cursor o toque una barra para ver el detalle.</div></div>
+    <div class="seg" role="group" aria-label="Dignidad">${DIGS.map(x=>`<button type="button" data-gdig="${x.k}" class="${x.k===dk?"on":""}" aria-pressed="${x.k===dk}">${esc(x.name)}</button>`).join("")}</div></div></section>`;
+  // 1. votos por lista
+  h+=`<div class="grid2"><section class="card"><h3>Votos por lista · ${esc(d.name)}${parr?" · "+esc(parr):""}</h3>
+    <div class="hint">${fmt(R.valid)} votos válidos en ${fmt(R.ing)} de ${fmt(R.expected)} actas. Porcentaje sobre votos válidos.</div>`;
+  if(R.valid){
+    h+=hbars(ranked.map(l=>({label:(l.n+" "+headName(dk,l)).trim(), value:R.votes[l.n], ours:isOurs(l.n), valTxt:fmt(R.votes[l.n])+" · "+pct(R.votes[l.n],R.valid), tip:`Lista ${l.n}${l.name?" ("+l.name+")":""}: ${fmt(R.votes[l.n])} votos, ${pct(R.votes[l.n],R.valid)} de los válidos`})),{aria:"Votos por lista",valW:130});
+    h+=tableHtml(["Lista","Votos","% válidos"], ranked.map(l=>[l.n+" "+headName(dk,l), fmt(R.votes[l.n]), pct(R.votes[l.n],R.valid)]));
+  } else h+=`<div class="empty">Todavía no hay votos contados para esta dignidad.</div>`;
+  h+=`</section>`;
+  // 2. composición del voto
+  h+=`<section class="card"><h3>Composición del voto · ${esc(d.name)}</h3><div class="hint">Sobre ${fmt(R.suf)} sufragantes de las actas contadas.</div>`;
+  if(R.suf){
+    const parts=[{k:"Válidos",v:R.valid,c:"var(--accent)"},{k:"Blancos",v:R.bl,c:"var(--other)"},{k:"Nulos",v:R.nu,c:"var(--bad)"}];
+    const tot=Math.max(1,R.valid+R.bl+R.nu); let x=0; const W=520;
+    let g=`<svg class="chart" viewBox="0 0 ${W} 40" role="img" aria-label="Composición del voto">`;
+    parts.forEach(p=>{ const w=W*p.v/tot; if(w>0){ g+=`<rect x="${x}" y="4" width="${Math.max(0,w-2)}" height="28" rx="4" style="fill:${p.c}"${tipAttr(`${p.k}: ${fmt(p.v)} (${pct(p.v,tot)})`)}/>`; } x+=w; });
+    g+=`</svg>`;
+    h+=g+`<div class="legend">${parts.map(p=>`<span><i style="background:${p.c}"></i>${p.k} ${fmt(p.v)} · ${pct(p.v,tot)}</span>`).join("")}</div>`;
+  } else h+=`<div class="empty">Sin actas contadas.</div>`;
+  // seats inside same card for pluripersonal
+  if(d.seats){
+    const seats=Number(S.cfg.seats[d.seats]||0); const dh=dhondt(R.L,R.votes,seats);
+    h+=`<h3 style="margin-top:18px">Escaños provisionales (D'Hondt) · ${seats}</h3>`;
+    if(R.valid){
+      h+=`<div class="seats">${ranked.map(l=>{ const n=dh.alloc[l.n]||0; return `<div class="seatrow"><span${isOurs(l.n)?' style="font-weight:700;color:var(--accent)"':""}>${esc(l.n)} ${esc(l.name||"")}</span><span class="seatbox" aria-label="${n} escaños">${n?Array.from({length:n},()=>`<i class="${isOurs(l.n)?"ours":""}"${tipAttr(`Lista ${l.n}: ${n} de ${seats}`)}></i>`).join(""):'<span class="hint">0</span>'}</span></div>`; }).join("")}</div>`;
+      if(dh.tie) h+=`<p><span class="pill bad">Empate en el último cociente: revisar</span></p>`;
+    } else h+=`<div class="empty">Sin votos todavía.</div>`;
+  }
+  h+=`</section></div>`;
+  // 3. alcalde por recinto: nuestra lista vs rival principal
+  const recs=S.cfg.recintos||[]; const LA=listas("alc");
+  const ourA=LA.find(l=>isOurs(l.n));
+  const rowsR=recs.map(r=>{
+    const v={}; LA.forEach(l=>v[l.n]=0); let got=0, exp=0;
+    Object.keys(S.juntas).map(juntaInfo).filter(j=>j.recinto===r.name).forEach(j=>{ exp++; const a=S.actas[actaId("alc",j.code)]; if(a){ got++; if(evalActa(a).counts) LA.forEach(l=>v[l.n]+=Number((a.votos||{})[l.n])||0);} });
+    const valid=LA.reduce((s2,l)=>s2+v[l.n],0);
+    const rivals=LA.filter(l=>!isOurs(l.n)).sort((a,b)=>v[b.n]-v[a.n]);
+    return {r,v,valid,got,exp,ours:ourA?v[ourA.n]:0,riv:rivals[0],rivV:rivals[0]?v[rivals[0].n]:0};
+  });
+  h+=`<div class="grid2"><section class="card"><h3>Alcalde por recinto: nuestra lista frente al rival más votado</h3><div class="hint">Porcentaje de votos válidos dentro de cada recinto.</div>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Lista ${esc(S.cfg.nuestra)}${ourA&&headName("alc",ourA)?" · "+esc(headName("alc",ourA)):""}</span><span><i style="background:var(--other)"></i>Rival más votado en el recinto</span></div>`;
+  const withV=rowsR.filter(x=>x.valid>0);
+  if(withV.length && ourA){
+    const W=520,LW=150,RW=90,GH=46,BH=14,pw=W-LW-RW,H=withV.length*GH+4;
+    let g=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Alcalde por recinto">`;
+    [0,.5,1].forEach(f=>{ const x=LW+pw*f; g+=`<line x1="${x}" x2="${x}" y1="0" y2="${H-4}" stroke="var(--grid)"/>`; });
+    withV.forEach((x,i)=>{ const y=i*GH+4; const po=x.ours/x.valid, pr=x.rivV/x.valid;
+      g+=`<text x="0" y="${y+BH+4}">${esc(trunc(x.r.name,20))}</text><text class="mut" x="0" y="${y+BH+20}">${x.got}/${x.exp} actas</text>`;
+      g+=`<rect x="${LW}" y="${y}" width="${Math.max(2,pw*po)}" height="${BH}" rx="4" style="fill:var(--accent)"${tipAttr(`${x.r.name}: Lista ${S.cfg.nuestra} ${fmt(x.ours)} votos (${pct(x.ours,x.valid)})`)}/>`;
+      g+=`<text class="val" x="${LW+Math.max(2,pw*po)+8}" y="${y+BH-2}">${pct(x.ours,x.valid)}</text>`;
+      g+=`<rect x="${LW}" y="${y+BH+2}" width="${Math.max(2,pw*pr)}" height="${BH}" rx="4" style="fill:var(--other)"${tipAttr(`${x.r.name}: Lista ${x.riv?x.riv.n:""} ${fmt(x.rivV)} votos (${pct(x.rivV,x.valid)})`)}/>`;
+      g+=`<text class="val" x="${LW+Math.max(2,pw*pr)+8}" y="${y+2*BH}">${pct(x.rivV,x.valid)} <tspan class="mut">L${esc(x.riv?x.riv.n:"")}</tspan></text>`;
+    });
+    h+=g+`</svg>`+tableHtml(["Recinto","Lista "+S.cfg.nuestra,"Rival","Votos rival","Diferencia"],withV.map(x=>[x.r.name,fmt(x.ours),x.riv?"Lista "+x.riv.n:"",fmt(x.rivV),fmt(x.ours-x.rivV)]));
+  } else h+=`<div class="empty">Todavía no hay actas de alcalde contadas por recinto.</div>`;
+  h+=`</section>`;
+  // 4. avance por recinto (todas las dignidades)
+  h+=`<section class="card"><h3>Avance de actas por recinto</h3><div class="hint">Actas ingresadas sobre las esperadas, sumando las cuatro dignidades.</div>`;
+  const av=recs.map(r=>{ const js=Object.keys(S.juntas).map(juntaInfo).filter(j=>j.recinto===r.name); let e=0,g2=0; DIGS.forEach(dd=>js.forEach(j=>{ if(applies(dd.k,j)&&(dd.k!=="jp"||j.parroquia===jpParr())){ e++; if(S.actas[actaId(dd.k,j.code)]) g2++; } })); return {r,e,g:g2}; }).filter(x=>x.e>0);
+  if(av.length){
+    h+=hbars(av.map(x=>({label:x.r.name,value:x.e?x.g/x.e:0,ours:false,valTxt:`${pct(x.g,x.e)} · ${x.g}/${x.e}`,tip:`${x.r.name}: ${x.g} de ${x.e} actas`})),{max:1,aria:"Avance por recinto",valW:120});
+  } else h+=`<div class="empty">Registre recintos y juntas para ver el avance.</div>`;
+  h+=`</section></div>`;
+  // 5. ritmo de ingreso
+  const times=Object.values(S.actas).map(a=>a.at?new Date(a.at):null).filter(t=>t&&!isNaN(t)).sort((a,b)=>a-b);
+  h+=`<section class="card"><h3>Ritmo de ingreso de actas</h3><div class="hint">Actas guardadas por cada media hora, todas las dignidades.</div>`;
+  if(times.length){
+    const b0=new Date(times[0]); b0.setMinutes(b0.getMinutes()<30?0:30,0,0);
+    const bins=[]; for(let t=+b0; t<=+times[times.length-1]; t+=1800000) bins.push({t,n:0});
+    times.forEach(t=>{ const i=Math.floor((t-b0)/1800000); if(bins[i]) bins[i].n++; });
+    const show=bins.slice(-24); const W=1100,H=230,PB=28,PT=12,max=Math.max(1,...show.map(b=>b.n)); const bw=Math.min(90,(W-30)/show.length);
+    let g=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Actas por media hora">`;
+    [0,.5,1].forEach(f=>{ const y=PT+(H-PB-PT)*(1-f); g+=`<line x1="30" x2="${W}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text class="mut" x="0" y="${y+4}">${Math.round(max*f)}</text>`; });
+    show.forEach((b,i)=>{ const hgt=(H-PB-PT)*b.n/max, x=30+i*bw+2; const lab=new Date(b.t).toLocaleTimeString("es-EC",{hour:"2-digit",minute:"2-digit"});
+      g+=`<rect x="${x}" y="${H-PB-hgt}" width="${Math.max(2,bw-4)}" height="${hgt}" rx="3" style="fill:var(--accent)"${tipAttr(`${lab}: ${b.n} actas`)}/>`;
+      if(show.length<=12||i%2===0) g+=`<text class="mut" x="${x+bw/2-2}" y="${H-8}" text-anchor="middle">${lab}</text>`; });
+    h+=g+`</svg>`;
+  } else h+=`<div class="empty">Aparecerá cuando se empiecen a guardar actas.</div>`;
+  return h+`</section>`;
+}
+function bindGraficos(){
+  document.querySelectorAll("[data-gdig]").forEach(b=>b.onclick=()=>{ S.gDig=b.dataset.gdig; renderView(false); });
+}
+// tooltip compartido
+(function(){
+  const tip=()=>document.getElementById("tip");
+  function show(el,x,y){ const t=tip(); t.textContent=el.getAttribute("data-tip"); t.hidden=false; const r=t.getBoundingClientRect(); t.style.left=Math.min(window.innerWidth-r.width-8,x+12)+"px"; t.style.top=Math.max(8,y-r.height-10)+"px"; }
+  document.addEventListener("mousemove",e=>{ const el=e.target.closest&&e.target.closest("[data-tip]"); if(el) show(el,e.clientX,e.clientY); else tip().hidden=true; });
+  document.addEventListener("focusin",e=>{ const el=e.target.closest&&e.target.closest("[data-tip]"); if(el){ const r=el.getBoundingClientRect(); show(el,r.left,r.top); } });
+  document.addEventListener("focusout",()=>{ tip().hidden=true; });
+})();
+
+// ------------------------------------------------------------------ Ingresar acta
+function viewIngresar(){
+  const dk=S.entry.dig; const d=DIG[dk];
+  const js=Object.keys(S.juntas).map(juntaInfo).filter(ji=>applies(dk,ji)).sort((a,b)=>sortCodes(a.code,b.code));
+  const byRec={}; js.forEach(j=>{(byRec[j.recinto]=byRec[j.recinto]||[]).push(j);});
+  const opts=Object.keys(byRec).sort().map(r=>`<optgroup label="${esc(r)}">${byRec[r].map(j=>{ const done=!!S.actas[actaId(dk,j.code)]; return `<option value="${esc(j.code)}"${j.code===S.entry.code?" selected":""}>${done?"✓ ":""}${esc(j.code)}${done?" (ingresada)":""}</option>`;}).join("")}</optgroup>`).join("");
+  const L=listas(dk);
+  const dis=canWrite()?"":" disabled";
+  return `<section class="card">
+    <div class="spread"><h2>Ingresar acta de escrutinio</h2><span class="hint">Copie los números tal como están en el acta</span></div>
+    <div class="seg" style="margin-top:10px" role="tablist" aria-label="Dignidad">${DIGS.map(x=>`<button type="button" data-dig="${x.k}" class="${x.k===dk?"on":""}" aria-pressed="${x.k===dk}">${esc(x.name)}</button>`).join("")}</div>
+  </section>
+  ${!canWrite()?`<div class="banner warn">Esta cuenta solo puede ver. Para ingresar actas pida al administrador acceso de Colaborador.</div>`:""}
+  <form id="entryForm" class="entry" autocomplete="off">
+    <section class="card">
+      <div class="form-grid">
+        <label class="f" for="fJunta">Junta (código)
+          <select id="fJunta"${dis}><option value="">Elija la junta…</option>${opts}</select></label>
+        <div id="jInfo" class="hint" style="align-self:end"></div>
+      </div>
+      ${js.length?"":`<p class="hint">No hay juntas ${d.tipo?("de tipo "+d.tipo.toLowerCase()+" "):""}registradas. Regístrelas en Juntas y delegados.</p>`}
+      <div id="existBanner"></div>
+      <div class="votes">
+        <div class="vrow key"><label class="lab" for="fSuf"><b>Total de sufragantes</b><span class="hint">firmas y huellas del padrón</span></label><input id="fSuf" inputmode="numeric" type="number" min="0"${dis}></div>
+        <div class="vrow"><label class="lab" for="fBl"><b>Blancos</b></label><input id="fBl" inputmode="numeric" type="number" min="0"${dis}></div>
+        <div class="vrow"><label class="lab" for="fNu"><b>Nulos</b></label><input id="fNu" inputmode="numeric" type="number" min="0"${dis}></div>
+        ${L.map(l=>`<div class="vrow${isOurs(l.n)?" ours":""}"><label class="lab" for="fL_${esc(l.n)}"><b>Lista ${esc(l.n)}</b>${esc(dk==="alc"&&cands(l)[0]?cands(l)[0].p:(l.name||""))}${dk==="alc"&&l.name?`<span class="hint" style="display:block">${esc(l.name)}</span>`:""}</label><input id="fL_${esc(l.n)}" data-l="${esc(l.n)}" inputmode="numeric" type="number" min="0"${dis}></div>`).join("")}
+        ${L.length?"":`<p class="hint">Faltan las listas de esta dignidad en Configuración.</p>`}
+      </div>
+      <div class="form-grid" style="margin-top:12px">
+        <fieldset style="border:0;padding:0;margin:0"><legend class="hint" style="font-weight:600">¿Tiene firmas de presidente y secretario?</legend>
+          <div class="seg"><label class="btn"><input type="radio" name="firmas" value="Sí"${dis} checked> Sí</label><label class="btn"><input type="radio" name="firmas" value="No"${dis}> No</label></div></fieldset>
+        <label class="f" for="fObs">Observaciones<input id="fObs" placeholder="Ej.: borrón en lista 5, reclamo del delegado"${dis}></label>
+      </div>
+    </section>
+    <aside class="card check" id="checkPanel" aria-live="polite"></aside>
+  </form>`;
+}
+function readForm(){
+  const v=id=>toInt($(id)&&$(id).value);
+  const votos={}; document.querySelectorAll("[data-l]").forEach(i=>{ const n=toInt(i.value); votos[i.dataset.l]=n==null?0:n; });
+  const f=document.querySelector('input[name="firmas"]:checked');
+  return {dig:S.entry.dig, code:$("#fJunta").value, suf:v("#fSuf"), bl:v("#fBl")||0, nu:v("#fNu")||0, votos, firmas:f?f.value:"Sí", obs:($("#fObs").value||"").trim().slice(0,300)};
+}
+function fillForm(a){
+  $("#fSuf").value=a&&a.suf!=null?a.suf:""; $("#fBl").value=a?a.bl:""; $("#fNu").value=a?a.nu:"";
+  document.querySelectorAll("[data-l]").forEach(i=>{ const v=a&&a.votos?a.votos[i.dataset.l]:""; i.value=v==null?"":v; });
+  document.querySelectorAll('input[name="firmas"]').forEach(r=>r.checked=(r.value===((a&&a.firmas)||"Sí")));
+  $("#fObs").value=a?a.obs||"":"";
+}
+function refreshEntryMeta(){
+  const sel=$("#fJunta");
+  if(sel) [...sel.options].forEach(o=>{ if(!o.value) return; const done=!!S.actas[actaId(S.entry.dig,o.value)]; o.textContent=(done?"✓ ":"")+o.value+(done?" (ingresada)":""); });
+  const code=sel?sel.value:""; const ji=code?juntaInfo(code):null;
+  const ji2=$("#jInfo"); if(ji2) ji2.innerHTML= ji?`<b>${esc(ji.recinto)}</b><br>${esc(ji.parroquia)} · ${esc(ji.tipo)} · ${fmt(ji.electores)} electores${ji.delegado?`<br>Delegado: ${esc(ji.delegado)}${ji.tel?" · "+esc(ji.tel):""}`:""}`:"";
+  const ex=code?S.actas[actaId(S.entry.dig,code)]:null; const eb=$("#existBanner");
+  if(eb) eb.innerHTML= ex?`<div class="banner warn" style="margin-top:10px"><span>Esta acta ya fue ingresada${ex.by?" por "+esc(nameOf(ex.by)):""}${ex.at?" a las "+hhmm(ex.at):""}${ex.pend?" (guardada en este equipo, pendiente de enviar)":""}. Si guarda, reemplaza esos datos.</span></div>`:"";
+  updateCheck();
+}
+function updateCheck(){
+  const panel=$("#checkPanel"); if(!panel) return;
+  if(!$("#checkInfo")) panel.innerHTML=`<div id="checkInfo"></div><button type="submit" class="primary" id="saveBtn" style="width:100%" disabled>Guardar acta</button>`;
+  const p=$("#checkInfo"), sb=$("#saveBtn");
+  const a=readForm();
+  sb.disabled=!(canWrite()&&a.code);
+  if(!a.code){ p.innerHTML=`<h3>Verificación</h3><p class="hint">Elija una junta para empezar. La suma se revisa mientras escribe.</p>`; return; }
+  const e=evalActa(a);
+  const ok = e.est==="OK";
+  p.innerHTML=`<h3>Verificación · Junta ${esc(a.code)}</h3>
+   <table><tbody>
+   <tr><td>Sufragantes</td><td class="n">${a.suf==null?"…":fmt(a.suf)}</td></tr>
+   <tr><td>Blancos + nulos + listas</td><td class="n">${fmt(e.total)}</td></tr>
+   <tr><td><b>Diferencia</b></td><td class="n"><b>${e.dif==null?"…":fmt(e.dif)}</b>${e.p!=null?` <span class="hint">(${pct(Math.abs(e.dif),a.suf)})</span>`:""}</td></tr>
+   ${e.ji&&e.ji.electores?`<tr><td>Electores del padrón</td><td class="n">${fmt(e.ji.electores)}</td></tr>`:""}
+   </tbody></table>
+   <p style="margin:12px 0"><span class="pill ${estClass(e.est)}" style="font-size:14px">${esc(e.est)}</span></p>
+   <p class="hint">${ok?"El acta cuadra. Puede guardar.":e.est==="INCONSISTENTE"?"Revise el acta física. Si el acta original está así, guárdela igual: queda marcada para reclamo.":e.est==="SIN SUFRAGANTES"?"Falta el total de sufragantes.":e.est==="SUPERA ELECTORES"?"Hay más sufragantes que electores: revise el número.":"Revise la junta elegida."}</p>`;
+}
+function bindIngresar(){
+  document.querySelectorAll("[data-dig]").forEach(b=>b.onclick=()=>{ S.entry={dig:b.dataset.dig, code:""}; renderView(false); });
+  const sel=$("#fJunta");
+  sel.onchange=()=>{ S.entry.code=sel.value; fillForm(S.actas[actaId(S.entry.dig,sel.value)]||null); refreshEntryMeta(); const f=$("#fSuf"); if(f&&sel.value) f.focus(); };
+  const form=$("#entryForm");
+  form.addEventListener("input",updateCheck); form.addEventListener("change",updateCheck);
+  // Enter pasa al siguiente casillero
+  const inputs=[...form.querySelectorAll('input[type=number]')];
+  inputs.forEach((inp,i)=>inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); const nx=inputs[i+1]; if(nx) nx.focus(); else form.requestSubmit(); } }));
+  form.onsubmit=async e=>{
+    e.preventDefault(); if(!canWrite()) return;
+    const a=readForm(); if(!a.code) return;
+    if(a.suf==null){ toast("Falta el total de sufragantes."); $("#fSuf").focus(); return; }
+    const rec={...a, by:S.uid||"", at:new Date().toISOString()};
+    const prev=S.actas[actaId(a.dig,a.code)];
+    const btn=form.querySelector('button[type=submit]'); if(btn) btn.disabled=true;
+    try{
+      const base = S.mode==="db" ? (SERVER_ACTAS[actaId(a.dig,a.code)]||null) : prev;
+      rec.base = base ? (base.at||"") : "";
+      const how = await saveActa(actaId(a.dig,a.code), rec);
+      const est=evalActa(rec).est;
+      toast(how==="queued" ? `Junta ${a.code} guardada en este equipo · pendiente de sincronizar` : `Junta ${a.code} guardada · ${est}`);
+      // pasar a la siguiente junta pendiente del mismo recinto
+      const ji=juntaInfo(a.code);
+      const pend=Object.keys(S.juntas).map(juntaInfo).filter(j=>applies(a.dig,j)&&!S.actas[actaId(a.dig,j.code)]&&j.code!==a.code).sort((x,y)=>(x.recinto===ji.recinto?0:1)-(y.recinto===ji.recinto?0:1)||sortCodes(x.code,y.code));
+      S.entry.code=pend[0]?pend[0].code:"";
+      renderView(false);
+      const s2=$("#fJunta"); if(s2){ s2.value=S.entry.code; refreshEntryMeta(); }
+    }catch(err){ if(btn) btn.disabled=false; }
+  };
+  if(S.entry.code){ sel.value=S.entry.code; fillForm(S.actas[actaId(S.entry.dig,S.entry.code)]||null); }
+  refreshEntryMeta();
+}
+
+// ------------------------------------------------------------------ Actas
+function viewActas(){
+  const F=S.filt;
+  const rows=Object.entries(S.actas).map(([id,a])=>({id,a,e:evalActa(a)}))
+    .filter(r=>(!F.dig||r.a.dig===F.dig)&&(!F.est||(F.est==="ALERTA"?r.e.est!=="OK":r.e.est===F.est))&&(!F.rec||(r.e.ji&&r.e.ji.recinto===F.rec))&&(!F.q||r.a.code.toLowerCase().includes(F.q.toLowerCase())))
+    .sort((x,y)=>sortCodes(x.a.code,y.a.code)||DIGS.findIndex(d=>d.k===x.a.dig)-DIGS.findIndex(d=>d.k===y.a.dig));
+  const recs=(S.cfg.recintos||[]).map(r=>r.name);
+  return `<section class="card"><div class="spread"><h2>Actas ingresadas</h2><div class="rowflex"><span class="hint">${rows.length} de ${Object.keys(S.actas).length}</span><button id="copyCsv" class="small">Copiar como CSV</button></div></div>
+  <div class="form-grid" style="margin-top:10px">
+   <label class="f" for="flDig">Dignidad<select id="flDig"><option value="">Todas</option>${DIGS.map(d=>`<option value="${d.k}"${F.dig===d.k?" selected":""}>${esc(d.name)}</option>`).join("")}</select></label>
+   <label class="f" for="flEst">Estado<select id="flEst">${[["","Todos"],["OK","OK"],["ALERTA","Con alerta"],["INCONSISTENTE","Inconsistentes"]].map(([v,t])=>`<option value="${v}"${F.est===v?" selected":""}>${t}</option>`).join("")}</select></label>
+   <label class="f" for="flRec">Recinto<select id="flRec"><option value="">Todos</option>${recs.map(r=>`<option${F.rec===r?" selected":""}>${esc(r)}</option>`).join("")}</select></label>
+   <label class="f" for="flQ">Buscar junta<input id="flQ" value="${esc(F.q)}" placeholder="Ej.: 12F"></label>
+  </div><div id="csvBox"></div></section>
+  <div class="tablewrap"><table><thead><tr><th>Junta</th><th>Dignidad</th><th>Recinto</th><th class="n">Sufrag.</th><th class="n">Blancos</th><th class="n">Nulos</th><th class="n">Válidos</th><th class="n">Lista ${esc(S.cfg.nuestra)}</th><th class="n">Dif.</th><th>Estado</th><th>Digitó</th><th></th></tr></thead><tbody>
+  ${rows.length?rows.map(r=>`<tr><td><b>${esc(r.a.code)}</b></td><td>${esc(DIG[r.a.dig]?DIG[r.a.dig].name:r.a.dig)}</td><td>${esc(r.e.ji?r.e.ji.recinto:"")}</td><td class="n">${fmt(r.a.suf)}</td><td class="n">${fmt(r.a.bl)}</td><td class="n">${fmt(r.a.nu)}</td><td class="n">${fmt(r.e.sumL)}</td><td class="n">${fmt((r.a.votos||{})[S.cfg.nuestra])}</td><td class="n">${r.e.dif==null?"":fmt(r.e.dif)}</td><td><span class="pill ${estClass(r.e.est)}">${esc(r.e.est)}</span>${r.a.pend?` <span class="pill warn">${r.a.conflict?"choque":"por enviar"}</span>`:""}${r.a.obs?`<div class="hint">${esc(r.a.obs)}</div>`:""}</td><td class="hint">${esc(r.a.by==="demo"?"Ejemplo":nameOf(r.a.by))} ${hhmm(r.a.at)}</td>
+  <td style="white-space:nowrap"><a href="#ingresar" data-edit="${esc(r.id)}">Editar</a>${canAdmin()?` <button class="small danger" data-del="${esc(r.id)}">Eliminar</button>`:""}</td></tr>`).join(""):`<tr><td colspan="13" class="empty">No hay actas con esos filtros.</td></tr>`}
+  </tbody></table></div>`;
+}
+function bindActas(){
+  const set=(id,k)=>{ const el=$(id); el.oninput=el.onchange=()=>{ S.filt[k]=el.value; const pos=el.selectionStart; renderView(false); const n=$(id); if(n&&k==="q"){ n.focus(); try{n.setSelectionRange(pos,pos);}catch(e){} } }; };
+  set("#flDig","dig"); set("#flEst","est"); set("#flRec","rec"); set("#flQ","q");
+  document.querySelectorAll("[data-edit]").forEach(a=>a.onclick=()=>{ const x=S.actas[a.dataset.edit]; if(x) S.entry={dig:x.dig,code:x.code}; });
+  bindDeletes("actas");
+  $("#copyCsv").onclick=()=>{
+    const head=["junta","dignidad","recinto","parroquia","sufragantes","blancos","nulos"];
+    const allL=[...new Set(DIGS.flatMap(d=>listas(d.k).map(l=>String(l.n))))];
+    const lines=[head.concat(allL.map(n=>"lista_"+n),["estado","firmas","observaciones"]).join(",")];
+    Object.values(S.actas).forEach(a=>{ const e=evalActa(a); const q=s=>`"${String(s==null?"":s).replace(/"/g,'""')}"`;
+      lines.push([q(a.code),q(DIG[a.dig].name),q(e.ji?e.ji.recinto:""),q(e.ji?e.ji.parroquia:""),a.suf,a.bl,a.nu].concat(allL.map(n=>(a.votos||{})[n]??""),[q(e.est),q(a.firmas),q(a.obs)]).join(",")); });
+    const txt=lines.join("\n");
+    const done=()=>toast("CSV copiado. Péguelo en Excel.");
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(done).catch(()=>showCsv(txt)); } else showCsv(txt);
+  };
+}
+function showCsv(t){ $("#csvBox").innerHTML=`<p class="hint">El navegador no permitió copiar. Seleccione el texto y cópielo:</p><textarea class="mono" readonly>${esc(t)}</textarea>`; }
+function bindDeletes(col){
+  document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{
+    const id=b.dataset.del; const wrap=document.createElement("span"); wrap.className="inline-confirm";
+    wrap.innerHTML=`<span class="hint">¿Eliminar?</span><button class="small danger" type="button">Sí</button><button class="small" type="button">No</button>`;
+    b.replaceWith(wrap);
+    const [yes,no]=wrap.querySelectorAll("button");
+    no.onclick=()=>renderView(false);
+    yes.onclick=async()=>{ yes.disabled=true; try{ await deleteDoc(col,id); toast("Eliminado."); }catch(e){} };
+  });
+}
+
+// ------------------------------------------------------------------ Por recinto
+function viewRecintos(){
+  const recs=S.cfg.recintos||[];
+  if(!recs.length) return `<section class="card empty">Aún no hay recintos. Agréguelos en Configuración.</section>`;
+  const L=listas("alc");
+  const rows=recs.map(r=>{
+    const js=Object.keys(S.juntas).map(juntaInfo).filter(j=>j.recinto===r.name).sort((a,b)=>sortCodes(a.code,b.code));
+    const per={}; DIGS.forEach(d=>{ const sc=js.filter(j=>applies(d.k,j)); per[d.k]={exp:sc.length, got:sc.filter(j=>S.actas[actaId(d.k,j.code)]).length, miss:sc.filter(j=>!S.actas[actaId(d.k,j.code)]).map(j=>j.code)}; });
+    const v={}; L.forEach(l=>v[l.n]=0);
+    js.forEach(j=>{ const a=S.actas[actaId("alc",j.code)]; if(a&&evalActa(a).counts) L.forEach(l=>v[l.n]+=Number((a.votos||{})[l.n])||0); });
+    return {r,js,per,v};
+  });
+  const cellAv=p=> p.exp? `<span class="pill ${p.got===p.exp?"ok":p.got?"warn":"none"}">${p.got}/${p.exp}</span>`:`<span class="hint">no aplica</span>`;
+  return `<section class="card"><h2>Avance por recinto</h2><p class="hint">Para los coordinadores: qué actas faltan en cada recinto y cómo va alcalde ahí.</p></section>
+  <div class="tablewrap"><table><thead><tr><th>Recinto</th><th class="n">Juntas</th>${DIGS.map(d=>`<th>${esc(d.name)}</th>`).join("")}<th>Faltan (alcalde)</th>${L.map(l=>`<th class="n" title="${esc(listLabel(l,"alc"))}"${isOurs(l.n)?' style="color:var(--accent)"':""}>${esc(l.n)}</th>`).join("")}</tr></thead><tbody>
+  ${rows.map(x=>`<tr><td><b>${esc(x.r.name)}</b><div class="hint">${esc(x.r.parroquia||"")}${x.r.ele?" · "+fmt(x.r.ele)+" electores":""}${x.r.coord?" · "+esc(x.r.coord):""}${x.r.tel?" · "+esc(x.r.tel):""}</div></td><td class="n">${x.js.length}</td>${DIGS.map(d=>`<td>${cellAv(x.per[d.k])}</td>`).join("")}<td class="mono">${esc(x.per.alc.miss.join(", "))||'<span class="hint">ninguna</span>'}</td>${L.map(l=>`<td class="n"${isOurs(l.n)?' style="font-weight:700;color:var(--accent)"':""}>${fmt(x.v[l.n])}</td>`).join("")}</tr>`).join("")}
+  </tbody></table></div>`;
+}
+
+// ------------------------------------------------------------------ Juntas
+function viewJuntas(){
+  const recs=(S.cfg.recintos||[]);
+  const js=Object.keys(S.juntas).map(juntaInfo).sort((a,b)=>a.recinto.localeCompare(b.recinto)||sortCodes(a.code,b.code));
+  const adm=canAdmin();
+  const totalE=js.reduce((s,j)=>s+(Number(j.electores)||0),0);
+  return `<section class="card"><div class="spread"><h2>Juntas receptoras y delegados</h2><span class="hint">${js.length} juntas · ${fmt(totalE)} electores</span></div>
+  ${!adm?`<p class="hint">Solo el administrador puede cambiar esta lista.</p>`:!recs.length?`<p class="hint">Primero agregue los recintos en Configuración.</p>`:`
+  <form id="jForm" class="form-grid" style="margin-top:10px">
+    <label class="f" for="jNum">N° junta<input id="jNum" type="number" min="1" required></label>
+    <label class="f" for="jSex">Sexo<select id="jSex"><option value="F">F</option><option value="M">M</option></select></label>
+    <label class="f" for="jRec">Recinto<select id="jRec">${recs.map(r=>`<option>${esc(r.name)}</option>`).join("")}</select></label>
+    <label class="f" for="jEle">Electores<input id="jEle" type="number" min="0"></label>
+    <label class="f" for="jDel">Delegado principal<input id="jDel"></label>
+    <label class="f" for="jTel">Teléfono<input id="jTel" inputmode="tel"></label>
+    <label class="f" for="jRes">Delegado reserva<input id="jRes"></label>
+    <div style="align-self:end"><button class="primary" type="submit">Guardar junta</button></div>
+    <p class="hint" style="grid-column:1/-1;margin:0">El código se arma con el prefijo del recinto, el número y el sexo (ej. RIC-12F).</p>
+  </form>
+  <details style="margin-top:12px"><summary><b>Pegar varias juntas desde Excel</b></summary>
+   <p class="hint">Una junta por fila, columnas en este orden: N° junta, sexo (F/M), recinto (igual que en Configuración), electores, delegado, teléfono, reserva. Puede copiarlas directo de Excel. Ejemplo: <span class="mono">12	F	${esc(recs[0].name)}	350	Ana Ruiz	0991234567	Luis Mora</span></p>
+   <textarea id="bulk" class="mono" placeholder="Pegue aquí"></textarea>
+   <div class="rowflex" style="margin-top:8px"><button id="bulkBtn" type="button">Agregar juntas pegadas</button><span id="bulkMsg" class="hint"></span></div>
+  </details>`}
+  </section>
+  <div class="tablewrap"><table><thead><tr><th>Código</th><th>Recinto</th><th>Parroquia</th><th>Tipo</th><th class="n">Electores</th><th>Delegado</th><th>Teléfono</th><th>Reserva</th><th></th></tr></thead><tbody>
+  ${js.length?js.map(j=>`<tr><td><b>${esc(j.code)}</b></td><td>${esc(j.recinto)}${recByName(j.recinto)?"":` <span class="pill bad">recinto no existe</span>`}</td><td>${esc(j.parroquia)}</td><td>${esc(j.tipo)}</td><td class="n">${fmt(j.electores)}</td><td>${esc(j.delegado)}</td><td>${esc(j.tel)}</td><td>${esc(j.reserva)}</td><td style="white-space:nowrap">${adm?`<button class="small" data-jed="${esc(j.code)}">Editar</button> <button class="small danger" data-del="${esc(j.code)}">Eliminar</button>`:""}</td></tr>`).join(""):`<tr><td colspan="9" class="empty">Todavía no hay juntas registradas.</td></tr>`}
+  </tbody></table></div>`;
+}
+function bindJuntas(){
+  bindDeletes("juntas");
+  const f=$("#jForm"); if(!f) return;
+  document.querySelectorAll("[data-jed]").forEach(b=>b.onclick=()=>{ const j=S.juntas[b.dataset.jed]; if(!j) return;
+    $("#jNum").value=j.num; $("#jSex").value=j.sexo; $("#jRec").value=j.recinto; $("#jEle").value=j.electores||""; $("#jDel").value=j.delegado||""; $("#jTel").value=j.tel||""; $("#jRes").value=j.reserva||""; $("#jNum").focus(); window.scrollTo({top:0}); });
+  f.onsubmit=async e=>{ e.preventDefault();
+    const num=toInt($("#jNum").value); if(!num) return;
+    const sexo=$("#jSex").value; const code=codeOf(num,sexo,prefOf($("#jRec").value));
+    const data={num,sexo,recinto:$("#jRec").value,electores:toInt($("#jEle").value)||0,delegado:$("#jDel").value.trim(),tel:$("#jTel").value.trim(),reserva:$("#jRes").value.trim()};
+    try{ await writeDoc("juntas",code,data); toast("Junta "+code+" guardada."); renderView(false); const n=$("#jNum"); if(n) n.focus(); }catch(err){}
+  };
+  $("#bulkBtn").onclick=async()=>{
+    const lines=$("#bulk").value.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+    const recs=(S.cfg.recintos||[]).map(r=>r.name);
+    const ok=[],bad=[];
+    lines.forEach((ln,i)=>{ const c=ln.split(/\t|;|,/).map(s=>s.trim());
+      const num=toInt(c[0]); const sexo=(c[1]||"").toUpperCase().charAt(0);
+      if(!num||!["F","M"].includes(sexo)||!recs.includes(c[2])){ bad.push(i+1); return; }
+      ok.push({code:codeOf(num,sexo,prefOf(c[2])),data:{num,sexo,recinto:c[2],electores:toInt(c[3])||0,delegado:c[4]||"",tel:c[5]||"",reserva:c[6]||""}}); });
+    const msg=$("#bulkMsg"); msg.textContent=`Guardando ${ok.length}…`;
+    let n=0; for(const x of ok){ try{ await writeDoc("juntas",x.code,x.data); n++; }catch(e){ break; } }
+    msg.textContent=`${n} juntas guardadas.`+(bad.length?` Filas con error (revise sexo y nombre del recinto): ${bad.join(", ")}.`:"");
+    if(!bad.length) $("#bulk").value="";
+  };
+}
+
+// ------------------------------------------------------------------ Configuración
+let draft=null;
+
+// ------------------------------------------------------------------ delegados desde la matriz (16 nov)
+const MATRIZ_DELEG={"CAT-13F": ["Luz Mariela Suárez Santillán", ""], "CAT-15M": ["Aydee Maricela Millingalli Meza", "0991209739"], "CAT-14F": ["Micaela Rafaela Vargas Cerezo", "0980772127"], "RIC-3F": ["Génesis Abigail Barrios Carbo", "0992071790"], "RIC-1F": ["Bella Flor Álvarez Barvera", "0969793947"], "RIC-8F": ["Evelyn Andreína Garcés Jácome", "0979975310"], "RIC-11F": ["Jennifer Marisol Chileno Díaz", "0993553136"], "RIC-13F": ["Zaida Blanca Pérez Peralta", "0968275297"], "RIC-1M": ["Allison Arlin Vidal Villacís", "0986718346"], "RIC-15F": ["Josstyn Israel Ponce Sarmiento", "0986619329"], "RIC-4M": ["Isi Noemí Gonzabay Medina", "0967478897"], "RIC-15M": ["Jemima Elizabeth Aguilera Medina", "0969448320"], "RIC-10F": ["Michel Anais Caballero García", "0988913899"], "RIC-9F": ["Kiomara Elizabeth Guerrero Pérez", "0985009780"], "RIC-2F": ["Jessica Magaly Araujo Paredes", "0967042652"], "RIC-11M": ["Shery Rosmery Vásquez Palacios", "0968899565"], "RIC-9M": ["Tania Edith Justillo Pozo", "0997007798"], "RIC-18F": ["Ani Micaela Suárez Castro", "0983643280"], "RIC-20F": ["María Soledad Vélez Cedeño", "0963981611"], "RIC-18M": ["Luis Alberto Santana Vera", "0939391215"], "RIC-22M": ["Maikel Marcelo Villegas Cedeño", "0994519936"], "PIJ-1F": ["Arleth Marilu Morales Rojas", "0939719767"], "PIJ-1M": ["Mercy Valentina Vásquez Palacios", "0939253660"], "HOJ-1F": ["Teodora Obdulia Carbo Moyano", "0993656220"], "CAT-1M": ["Miguel Ernesto Chichande León", "0969891502"], "CAT-7M": ["Elvis José Guerrero Vera", "0993115534"], "CAT-11M": ["Jonathan Alfredo Parra Arévalo", "0969901897"], "CAT-4F": ["Evelyn Shirley Cevallos Menéndez", "0968971210"], "CAT-2M": ["Maryuri Jazmín Contreras León", "0999177822"], "CAT-9M": ["Valeria Denisse Moncada Bustamante", "0939212662"], "CAT-10M": ["María José Macías León", "0997532184"], "CAT-6M": ["Cecia Magdalena Almeida Castro", "0939892585"], "CAT-16M": ["Ingrid Marlene Vargas Cerezo", "0985194347"], "CAT-5M": ["Gabriela Stefany Dicao Limones", "0994914424"], "CAT-12M": ["Angela María García Fajardo", "0959265056"], "CAT-9F": ["Leslye Jacqueline Mesa Chumpi", "0967282278"], "CAT-12F": ["Jenny Cecilia Cedeño García", "0994006143"], "CAT-1F": ["José Vicente Olvera Alburqueque", "0960912775"], "CAT-15F": ["Jael María Zambrano Murillo", "0980561388"], "RIC-5F": ["Tania Rosmery García Bajaña", "0994277577"], "RIC-2M": ["Elena Ely Cerezo García", "0986529937"], "RIC-12F": ["Yadira Janeth Méndez David", "0986734744"], "RIC-20M": ["Emely Kristel Sisa Meza", "0967708940"], "SAL-1M": ["Carlos Hugo Macías Borja", "0969526964"], "SAL-1F": ["Sandi Milena Cruz Cabrera", "0984476756"], "POT-1F": ["Holger Alexander Escobar Chávez", "0993630050"], "POT-1M": ["Davidson Josue Giler Peralta", "0994797322"], "IND-1F": ["Mabel Alejandra Quiroz García", "0998462569"], "IND-1M": ["Jeová Abel Quiroz Rodríguez", "0987846278"], "HOJ-1M": ["Miriam Yessenia Pisco Bajaña", "0969688736"], "RIC-4F": ["María Encarnación Barahona Vega", "0981740192"], "RIC-7F": ["Janny Beatriz Navarrete Albuquerque", "0989557524"], "CAT-2F": ["Gladys Julexy Paredes Santana", "0968943156"], "RIC-14F": ["Joselyn Damaris Millingalli Meza", "0994372499"], "RIC-6F": ["Fanny Johanna Chica Pincay", "0939784124"], "CAT-13M": ["Joselyn Celine Villafuerte Pluas", "0988607276"], "CAT-3F": ["Esther Yulexy Álvarez Barahona", "0997576096"], "RIC-3M": ["Génesis Saray Ponce Moreira", "0939692772"], "RIC-5M": ["Karla Jael Huerta Benítez", "0988138596"], "RIC-8M": ["Gisella Patricia Alonzo Meza", "0968173407"], "RIC-12M": ["Joselin Domenica Meza Velasco", "0961566165"], "RIC-13M": ["Dolmaryan Alejandra Piguave Moreira", "0992244152"], "RIC-14M": ["Carlos Arturo Guamán Guillín", "0967114903"], "CAT-5F": ["Johanna Jazmín Barco Bajaña", "0980515616"], "CAT-6F": ["Ruth Olivia Moncada Bustamante", "0997062771"], "RIC-16F": ["Kerly Elizabeth Rosado Montoya", "0962310556"], "RIC-17F": ["Marcia Mariana Peñafiel Cerezo", "0959624968"], "CAT-7F": ["Mery Klaer Campozano Moreira", "0969358201"], "CAT-8F": ["Carla Michelle Chica Álava", "099409648"], "CAT-11F": ["Ana Vela León", "0993429340"], "CAT-10F": ["Diana Lisbeth Guerrero Ramos", "0980811687"], "CAT-3M": ["Martha Benilda Arellano Alvarado", "0990274121"], "CAT-4M": ["Nelly Gabriela Arellano Alvarado", "0959261443"], "CAT-14M": ["Jordan Josué Gamarra Jaen", "0980371393"], "RIC-21F": ["Diana Lissette Sánchez Vara", "0968053705"], "RIC-22F": ["Sonia Aveiga Alcívar", "0969672837"], "RIC-16M": ["Ana María Moreira Arroyo", "0983954173"], "RIC-10M": ["Katherine Rocío Bayas Coppo", "0967667120"], "RIC-19M": ["Anasario Inocente Medina Chica", ""], "RIC-17M": ["Adriana Priscila Moyano Bajaña", "0994374362"], "RIC-21M": ["Weisterh Bolívar Velasco Gómez", "0992424828"], "CAT-8M": ["Guillermo Antonio Carriel Murillo", "0993640687"], "RIC-6M": ["Jessica Lorena Cruz Tola", "0994155106"], "RIC-19F": ["Carmen Emperatriz Zambrano Rodriguez", "0969481634"], "RIC-7M": ["Loidys Alexandra Meza Velasco", "0991223237"]};
+function matrizDiff(){ return Object.entries(MATRIZ_DELEG).filter(([id,[d,t]])=>{ const j=S.juntas[id]; return j && ((j.delegado||"")!==d || (j.tel||"")!==t); }); }
+async function aplicarMatriz(){
+  const ch=matrizDiff(); if(!ch.length){ toast("Las juntas ya tienen los delegados de la matriz."); return; }
+  const b=$("#matrizBtn");
+  if(b && !b.dataset.ok){ b.dataset.ok="1"; b.textContent=`Confirmar: actualizar ${ch.length} juntas`; return; } if(b){ b.disabled=true; b.textContent="Actualizando…"; }
+  let ok=0;
+  for(const [id,[d,t]] of ch){ try{ await writeDoc("juntas",id,{...S.juntas[id],delegado:d,tel:t}); ok++; }catch(e){ break; } }
+  toast(`${ok} de ${ch.length} juntas actualizadas.`); renderAll();
+}
+function viewConfig(){
+  if(!S.cfgDirty) draft=JSON.parse(JSON.stringify(S.cfg));
+  const c=draft; const adm=canAdmin(); const dis=adm?"":" disabled";
+  const lists=DIGS.map(d=>`<div class="card"><h3>${esc(d.name)}</h3><p class="hint">En el orden en que aparecen en el acta.</p>
+    ${(c.listas[d.k]||[]).map((l,i)=>`<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:8px"><div class="listedit"><input aria-label="N° de lista" data-ln="${d.k}:${i}" value="${esc(l.n)}" placeholder="1-91"${dis}><input aria-label="Organización" data-lname="${d.k}:${i}" value="${esc(l.name)}" placeholder="Organización"${dis}>${adm?`<button type="button" class="small danger" data-lrm="${d.k}:${i}" aria-label="Quitar lista">Quitar</button>`:"<span></span>"}</div>
+      <label class="f" for="lc_${d.k}_${i}" style="margin-top:4px">Candidatos en orden (principal / suplente, uno por línea)<textarea id="lc_${d.k}_${i}" data-lc="${d.k}:${i}" rows="${Math.max(1,cands(l).length)}" style="min-height:0"${dis}>${esc(cands(l).map(x=>x.p+(x.s?" / "+x.s:"")).join("\n"))}</textarea></label></div>`).join("")}
+    ${adm?`<button type="button" class="small" data-ladd="${d.k}">Agregar lista</button>`:""}</div>`).join("");
+  const recs=(c.recintos||[]).map((r,i)=>`<div class="recedit"><input aria-label="Recinto" data-r="${i}:name" value="${esc(r.name)}" placeholder="Nombre del recinto"${dis}><input aria-label="Parroquia" data-r="${i}:parroquia" value="${esc(r.parroquia)}" placeholder="Parroquia"${dis}><select aria-label="Tipo" data-r="${i}:tipo"${dis}><option${r.tipo==="Urbana"?" selected":""}>Urbana</option><option${r.tipo==="Rural"?" selected":""}>Rural</option></select><input aria-label="Prefijo de junta" title="Prefijo de zona para el código de junta, ej. CAT" data-r="${i}:pref" value="${esc(r.pref||"")}" placeholder="Prefijo"${dis}><input aria-label="Electores" data-r="${i}:ele" value="${esc(r.ele||"")}" placeholder="Electores" inputmode="numeric"${dis}><input aria-label="Coordinador" data-r="${i}:coord" value="${esc(r.coord||"")}" placeholder="Coordinador"${dis}><input aria-label="Teléfono" data-r="${i}:tel" value="${esc(r.tel||"")}" placeholder="Teléfono"${dis}>${adm?`<button type="button" class="small danger" data-rrm="${i}">Quitar</button>`:"<span></span>"}</div>`).join("");
+  return `${!adm?`<div class="banner warn">Solo el administrador puede cambiar la configuración.</div>`:""}
+  <section class="card"><div class="spread"><h2>Configuración</h2>${adm?`<div class="rowflex">${S.cfgDirty?`<span class="pill warn">Cambios sin guardar</span><button type="button" id="cfgCancel">Descartar</button>`:""}<button type="button" class="primary" id="cfgSave"${S.cfgDirty?"":" disabled"}>Guardar configuración</button></div>`:""}</div>
+   <div class="form-grid" style="margin-top:12px">
+    <label class="f" for="cCan">Cantón<input id="cCan" value="${esc(c.canton)}"${dis}></label>
+    <label class="f" for="cNue">N° de nuestra lista<input id="cNue" value="${esc(c.nuestra)}" placeholder="1-91"${dis}></label>
+    <label class="f" for="cCu">Escaños concejales urbanos<input id="cCu" type="number" min="0" value="${esc(c.seats.cu)}"${dis}></label>
+    <label class="f" for="cCr">Escaños concejales rurales<input id="cCr" type="number" min="0" value="${esc(c.seats.cr)}"${dis}></label>
+    <label class="f" for="cJp">Vocales de junta parroquial<input id="cJp" type="number" min="0" value="${esc(c.seats.jp)}"${dis}></label>
+    <label class="f" for="cUm">Umbral de inconsistencia (%)<input id="cUm" type="number" min="0" step="0.1" value="${esc(Math.round(c.umbral*1000)/10)}"${dis}></label>
+    <label class="f" for="cSolo">Resultado<select id="cSolo"${dis}><option value="no"${!c.solo?" selected":""}>Contar todas las actas ingresadas</option><option value="si"${c.solo?" selected":""}>Contar solo actas OK</option></select></label>
+   </div>
+   <p class="hint" style="margin-bottom:0">Listas, candidatos y escaños cargados desde Voto Informado del CNE (Urdaneta: 1 concejal urbano, 4 concejales rurales y 5 vocales de la junta parroquial de Ricaurte, según el número de candidatos inscritos por lista). El reglamento del CNE considera inconsistente un acta cuya diferencia entre sufragantes y sufragios supera un punto porcentual.</p>
+  </section>
+  <section class="card"><h2>Recintos electorales</h2><p class="hint">La cabecera cantonal es Urbana (vota concejal urbano); las parroquias rurales votan concejal rural y junta parroquial. El prefijo distingue juntas con el mismo número en zonas distintas: la junta 1F de Catarama es CAT-1F y la de Pijullo es PIJ-1F.</p>
+   <div style="margin-top:10px">${recs||`<p class="hint">Sin recintos todavía.</p>`}</div>${adm?`<button type="button" class="small" id="rAdd">Agregar recinto</button>`:""}</section>
+  ${adm && MATRIZ_DELEG?`<section class="card"><h2>Delegados de la matriz</h2><p class="hint">Copia a cada junta el delegado y el teléfono de la matriz de delegados actualizada al 16 de noviembre. ${matrizDiff().length?`Hay ${matrizDiff().length} juntas con datos distintos.`:"Todas las juntas ya coinciden."}</p><button type="button" class="primary" id="matrizBtn"${matrizDiff().length?"":" disabled"}>Actualizar delegados</button></section>`:""}
+  <div class="grid2">${lists}</div>`;
+}
+function bindConfig(){
+  if(!canAdmin()) return;
+  const mb=$("#matrizBtn"); if(mb) mb.onclick=aplicarMatriz;
+  const dirty=()=>{ if(!S.cfgDirty){ S.cfgDirty=true; const sv=$("#cfgSave"); if(sv) sv.disabled=false; } };
+  const num=(id,fn)=>{ const el=$(id); el.oninput=()=>{ fn(el.value); dirty(); }; };
+  num("#cCan",v=>draft.canton=v); num("#cNue",v=>draft.nuestra=String(v).trim());
+  num("#cCu",v=>draft.seats.cu=toInt(v)||0); num("#cCr",v=>draft.seats.cr=toInt(v)||0); num("#cJp",v=>draft.seats.jp=toInt(v)||0);
+  num("#cUm",v=>draft.umbral=Math.max(0,(parseFloat(String(v).replace(",","."))||0)/100));
+  $("#cSolo").onchange=e=>{ draft.solo=e.target.value==="si"; dirty(); };
+  document.querySelectorAll("[data-ln]").forEach(el=>el.oninput=()=>{ const [k,i]=el.dataset.ln.split(":"); draft.listas[k][i].n=String(el.value).trim(); dirty(); });
+  document.querySelectorAll("[data-lc]").forEach(el=>el.oninput=()=>{ const [k,i]=el.dataset.lc.split(":"); draft.listas[k][i].cands=el.value.split(/\n/).map(x=>x.trim()).filter(Boolean).map(x=>{ const [p,s2]=x.split("/"); return {p:(p||"").trim(),s:(s2||"").trim()}; }); dirty(); });
+  document.querySelectorAll("[data-lname]").forEach(el=>el.oninput=()=>{ const [k,i]=el.dataset.lname.split(":"); draft.listas[k][i].name=el.value; dirty(); });
+  document.querySelectorAll("[data-lrm]").forEach(el=>el.onclick=()=>{ const [k,i]=el.dataset.lrm.split(":"); draft.listas[k].splice(+i,1); S.cfgDirty=true; renderView(false); });
+  document.querySelectorAll("[data-ladd]").forEach(el=>el.onclick=()=>{ const k=el.dataset.ladd; const L=draft.listas[k]=draft.listas[k]||[]; L.push({n:"",name:"",cands:[]}); S.cfgDirty=true; renderView(false); });
+  document.querySelectorAll("[data-r]").forEach(el=>{ const h=()=>{ const [i,f]=el.dataset.r.split(":"); draft.recintos[i][f]=el.value; dirty(); }; el.oninput=h; el.onchange=h; });
+  document.querySelectorAll("[data-rrm]").forEach(el=>el.onclick=()=>{ draft.recintos.splice(+el.dataset.rrm,1); S.cfgDirty=true; renderView(false); });
+  const ra=$("#rAdd"); if(ra) ra.onclick=()=>{ draft.recintos=draft.recintos||[]; draft.recintos.push({name:"",parroquia:"",tipo:"Urbana",coord:"",tel:""}); S.cfgDirty=true; renderView(false); };
+  const cc=$("#cfgCancel"); if(cc) cc.onclick=()=>{ S.cfgDirty=false; renderView(false); };
+  $("#cfgSave").onclick=async()=>{
+    const c=JSON.parse(JSON.stringify(draft));
+    c.recintos=(c.recintos||[]).map(r=>({...r,name:(r.name||"").trim(),parroquia:(r.parroquia||"").trim()})).filter(r=>r.name);
+    const names=c.recintos.map(r=>r.name); if(new Set(names).size!==names.length){ toast("Hay dos recintos con el mismo nombre."); return; }
+    for(const d of DIGS){ c.listas[d.k]=(c.listas[d.k]||[]).map(l=>({...l,n:String(l.n==null?"":l.n).trim()})).filter(l=>l.n!==""); const ns=c.listas[d.k].map(l=>l.n); if(new Set(ns).size!==ns.length){ toast("Lista repetida en "+d.name+"."); return; } }
+    if(!c.parroquiaJP){ const rp=[...new Set(c.recintos.filter(r=>r.tipo==="Rural").map(r=>r.parroquia))]; c.parroquiaJP=rp[0]||""; }
+    try{ await writeConfig(c); S.cfgDirty=false; toast("Configuración guardada."); renderView(false); }catch(e){}
+  };
+}
+
+// ------------------------------------------------------------------ navegación
+function route(){
+  const h=(location.hash||"").replace("#","");
+  const v=VIEWS.includes(h)?h:"resumen";
+  if(S.view==="config" && v!=="config" && S.cfgDirty){ S.cfgDirty=false; }
+  S.view=v; renderView(false); window.scrollTo({top:0});
+}
+window.addEventListener("hashchange",route);
+const h0=(location.hash||"").replace("#",""); if(VIEWS.includes(h0)) S.view=h0;
+renderAll();
+start();
+})();
+</script>
+</body>
+</html>
