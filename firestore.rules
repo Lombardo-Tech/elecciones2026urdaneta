@@ -38,6 +38,12 @@ service cloud.firestore {
 
     match /usuarios/{uid} {
       allow get: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider in ['google.com', 'password']
+        && request.resource.data.rol == 'administrador'
+        && (resource == null
+          ? request.resource.data.keys().hasOnly(['rol'])
+          : request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rol']));
     }
 
     match /config/main {

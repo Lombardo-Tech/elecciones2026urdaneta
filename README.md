@@ -6,12 +6,9 @@ Abra http://localhost/elecciones2026urdaneta/ con WampServer iniciado. La aplica
 
 Para el primer acceso con el correo propietario del proyecto, abra la aplicación y use **Configurar o recuperar contraseña**. Firebase enviará un enlace para elegirla.
 
-1. En Firebase Authentication, cree las cuentas del equipo con correo y contraseña.
-2. En Firestore cree un documento `usuarios/<UID>` por cuenta. Use el UID de Authentication y un campo de texto `rol` con uno de estos valores.
-   - `administrador` gestiona la configuración y las juntas, captura actas y puede borrarlas.
-   - `digitador` consulta, crea y corrige actas.
-   - `lector` consulta los datos.
-3. Si la base está vacía, entre como administrador y seleccione **Cargar datos de Urdaneta**. Los datos iniciales incluyen contactos de delegados. Sirva el HTML desde una ubicación de acceso autorizado.
+1. El equipo puede entrar con Google o con una cuenta de correo y contraseña creada en Firebase Authentication.
+2. Al entrar con cualquiera de esos métodos, la aplicación registra el rol `administrador` en `usuarios/<UID>`. Las cuentas autenticadas con esos métodos pueden gestionar las juntas y crear, editar o eliminar actas.
+3. Si la base está vacía, seleccione **Cargar datos de Urdaneta**. Los datos iniciales incluyen contactos de delegados.
 
 ## Reglas y pruebas
 

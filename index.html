@@ -477,26 +477,38 @@ async function start(){
     db=firebase.firestore(); auth=firebase.auth();
     auth.onAuthStateChanged(account=>{
       stopSession(); saved=null;
-      Object.assign(S,{mode:account?"nodb":"login",uid:account?.uid||null,canWrite:false,canAdmin:false,readOnly:false,stale:true,unseeded:false,cfgDirty:false,cfg:defaultConfig(),juntas:{},actas:{}});
+      Object.assign(S,{mode:account?"loading":"login",uid:account?.uid||null,canWrite:false,canAdmin:false,readOnly:false,stale:true,unseeded:false,cfgDirty:false,cfg:defaultConfig(),juntas:{},actas:{}});
       PEND={}; SERVER_ACTAS={}; diskOK=true;
       if(!account){ renderAll(); return; }
       OKEY="control-electoral-urdaneta-pendientes:"+window.FIREBASE_CONFIG.projectId+":"+account.uid;
       try{ PEND=JSON.parse(localStorage.getItem(OKEY)||"{}")||{}; }catch(e){}
       let stopData=()=>{};
-      const stopRole=db.doc("usuarios/"+account.uid).onSnapshot(doc=>{
+      let grantingRole=false, active=true;
+      const roleRef=db.doc("usuarios/"+account.uid);
+      const stopRole=roleRef.onSnapshot({includeMetadataChanges:true},doc=>{
         const role=doc.data()?.rol;
+        if(role!=="administrador" && !doc.metadata.fromCache && !grantingRole){
+          grantingRole=true;
+          roleRef.set({rol:"administrador"},{merge:true}).catch(()=>{
+            if(!active) return;
+            if(S.mode!=="db") S.mode="nodb";
+            toast("No se pudo asignar el rol de administrador. Recargue para reintentar.");
+            renderAll();
+          }).finally(()=>{ grantingRole=false; });
+        }
+        if(doc.metadata.hasPendingWrites) return;
         const allowed=["administrador","digitador","lector"].includes(role);
         S.readOnly=false;
         S.canAdmin=role==="administrador";
         S.canWrite=S.canAdmin || role==="digitador";
         if(!allowed){
-          stopData(); S.mode="nodb"; S.cfg=defaultConfig(); S.juntas={}; S.actas={};
+          stopData(); S.mode=grantingRole || doc.metadata.fromCache?"loading":"nodb"; S.cfg=defaultConfig(); S.juntas={}; S.actas={};
         }else if(S.mode!=="db"){
           S.mode="db"; S.stale=true; stopData=subscribe();
         }
         renderAll();
       },()=>{ stopData(); S.mode="nodb"; S.canWrite=false; S.canAdmin=false; S.cfg=defaultConfig(); S.juntas={}; S.actas={}; renderAll(); });
-      stopSession=()=>{ stopRole(); stopData(); };
+      stopSession=()=>{ active=false; stopRole(); stopData(); };
       renderAll();
     });
   }catch(e){ S.mode="error"; renderAll(); }
